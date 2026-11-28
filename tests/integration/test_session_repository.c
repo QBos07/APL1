@@ -49,6 +49,11 @@ Test(session_repository, explicit_sessions_are_event_and_team_scoped)
                  APL_ERR_NOT_FOUND);
     cr_assert_eq(apl_session_repository_get(&db.connection, a.id, second.id, id, &session, &error),
                  APL_ERR_NOT_FOUND);
+    cr_assert_eq(apl_session_repository_get_by_id(&db.connection, b.id, id, &session, &error),
+                 APL_ERR_NOT_FOUND);
+    cr_assert_eq(apl_session_repository_get_by_id(&db.connection, a.id, id, &session, &error),
+                 APL_OK);
+    cr_assert_eq(session.event_id, first.id);
     cr_assert_eq(apl_session_repository_update(&db.connection, a.id, second.id, id, "Hijack",
                                                &session, &error),
                  APL_ERR_NOT_FOUND);

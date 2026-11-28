@@ -507,6 +507,11 @@ void handle_person_detail_input(shell_state *const state, const uint32_t id)
     apl_error_init(&error);
     switch (id) {
     case NCKEY_ESC:
+        if (state->history_return_pending) {
+            set_section(state, APL_TUI_SECTION_HISTORY);
+            set_status(state, "Returned to history.");
+            return;
+        }
         if (load_people(state, state->driver_detail.id, &error) != APL_OK) {
             show_error_dialog(state, &error);
             return;

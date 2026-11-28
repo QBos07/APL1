@@ -147,6 +147,41 @@ Test(activity_repository, list_orders_newest_first_and_filters_by_team_action_en
     cr_assert_eq(apl_test_db_close(&db, &err), APL_OK);
 }
 
+Test(activity_repository, scoped_history_excludes_other_teams_and_teamless_events)
+{
+    apl_test_db db = {};
+    apl_error err;
+    apl_error_init(&err);
+    cr_assert_eq(apl_test_db_open(&db, &err), APL_OK);
+    const apl_team first = make_team(&db, "First");
+    const apl_team second = make_team(&db, "Second");
+    const apl_activity_event own = make_event(first.id, "changed", "team");
+    const apl_activity_event other = make_event(second.id, "changed", "team");
+    const apl_activity_event global = make_event(0, "changed", "driver");
+    cr_assert_eq(apl_activity_repository_append(&db.connection, &own, nullptr, 0, nullptr, &err),
+                 APL_OK);
+    cr_assert_eq(apl_activity_repository_append(&db.connection, &other, nullptr, 0, nullptr, &err),
+                 APL_OK);
+    cr_assert_eq(apl_activity_repository_append(&db.connection, &global, nullptr, 0, nullptr, &err),
+                 APL_OK);
+
+    apl_activity_filter filter = {.team_id = first.id};
+    apl_activity_event *events = nullptr;
+    size_t count = 0;
+    cr_assert_eq(apl_activity_repository_list(&db.connection, &filter, &events, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_eq(events[0].team_id, first.id);
+    apl_activity_repository_free_events(events);
+
+    filter = (apl_activity_filter){};
+    cr_assert_eq(apl_activity_repository_list(&db.connection, &filter, &events, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 3);
+    apl_activity_repository_free_events(events);
+    cr_assert_eq(apl_test_db_close(&db, &err), APL_OK);
+}
+
 Test(activity_repository, failed_change_write_can_be_rolled_back_with_its_event)
 {
     apl_test_db db = {};

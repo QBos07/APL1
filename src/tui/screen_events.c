@@ -715,6 +715,13 @@ void handle_events_mouse(shell_state *const state, const uint32_t id, const unsi
 
 void handle_events_input(shell_state *const state, const uint32_t id)
 {
+    if (id == NCKEY_ESC && state->history_return_pending &&
+        (state->screen == SHELL_SCREEN_EVENT_DETAIL ||
+         state->screen == SHELL_SCREEN_SESSION_DETAIL)) {
+        set_section(state, APL_TUI_SECTION_HISTORY);
+        set_status(state, "Returned to history.");
+        return;
+    }
     if (state->screen == SHELL_SCREEN_OUTCOME_REVIEW && (id == 's' || id == 'S')) {
         save_outcome_batch(state);
         return;

@@ -92,12 +92,11 @@ apl_status apl_session_repository_update(const apl_db_connection *const connecti
     return write_session(connection, team_id, event_id, id, label, out, error);
 }
 
-apl_status apl_session_repository_get(const apl_db_connection *const connection,
-                                      const int64_t team_id, const int64_t event_id,
-                                      const int64_t id, apl_event_session *const out,
-                                      apl_error *const error)
+static apl_status lookup_session(const apl_db_connection *const connection, const int64_t team_id,
+                                 const int64_t event_id, const int64_t id,
+                                 apl_event_session *const out, apl_error *const error)
 {
-    if (!connection || !apl_db_handle(connection) || team_id <= 0 || event_id <= 0 || id <= 0 ||
+    if (!connection || !apl_db_handle(connection) || team_id <= 0 || event_id < 0 || id <= 0 ||
         !out) {
         apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "invalid session lookup arguments");
         return APL_ERR_INVALID_ARGUMENT;
@@ -106,7 +105,7 @@ apl_status apl_session_repository_get(const apl_db_connection *const connection,
     sqlite3_stmt *s = nullptr;
     if (sqlite3_prepare_v2(db,
                            "SELECT " SESSION_COLUMNS " FROM event_sessions_scoped "
-                           "WHERE team_id=?1 AND event_id=?2 AND id=?3",
+                           "WHERE team_id=?1 AND (?2=0 OR event_id=?2) AND id=?3",
                            -1, &s, nullptr) != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot prepare session lookup: %s",
                       sqlite3_errmsg(db));
@@ -125,6 +124,25 @@ apl_status apl_session_repository_get(const apl_db_connection *const connection,
     }
     sqlite3_finalize(s);
     return status;
+}
+
+apl_status apl_session_repository_get(const apl_db_connection *const connection,
+                                      const int64_t team_id, const int64_t event_id,
+                                      const int64_t id, apl_event_session *const out,
+                                      apl_error *const error)
+{
+    if (event_id <= 0) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "invalid event id");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    return lookup_session(connection, team_id, event_id, id, out, error);
+}
+
+apl_status apl_session_repository_get_by_id(const apl_db_connection *const connection,
+                                            const int64_t team_id, const int64_t id,
+                                            apl_event_session *const out, apl_error *const error)
+{
+    return lookup_session(connection, team_id, 0, id, out, error);
 }
 
 apl_status apl_session_repository_list(const apl_db_connection *const connection,

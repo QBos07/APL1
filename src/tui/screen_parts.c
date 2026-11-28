@@ -805,6 +805,11 @@ void draw_part_type_detail(shell_state *const state)
 
 void handle_part_type_detail_input(shell_state *const state, const uint32_t id)
 {
+    if (id == NCKEY_ESC && state->history_return_pending) {
+        set_section(state, APL_TUI_SECTION_HISTORY);
+        set_status(state, "Returned to history.");
+        return;
+    }
     apl_error error;
     apl_error_init(&error);
     switch (id) {
@@ -912,6 +917,11 @@ void handle_part_unit_list_input(shell_state *const state, const uint32_t id)
 
 void handle_part_unit_detail_input(shell_state *const state, const uint32_t id)
 {
+    if (id == NCKEY_ESC && state->history_return_pending) {
+        set_section(state, APL_TUI_SECTION_HISTORY);
+        set_status(state, "Returned to history.");
+        return;
+    }
     apl_error error;
     apl_error_init(&error);
     if (handle_body_list_navigation(state, id)) {

@@ -24,7 +24,7 @@ static constexpr size_t APL_TEAM_NAME_MAX = 128;
 static constexpr size_t APL_TEAM_NOTES_MAX = 1024;
 
 /** Maximum stored timestamp length, including the terminating NUL. */
-static constexpr size_t APL_TEAM_TIMESTAMP_MAX = APL_RECORD_TIMESTAMP_MAX;
+[[maybe_unused]] static constexpr size_t APL_TEAM_TIMESTAMP_MAX = APL_RECORD_TIMESTAMP_MAX;
 
 /** A persisted team row. Text fields are NUL-terminated and owned by the
  *  value; optional text is an empty string, never a null pointer. */

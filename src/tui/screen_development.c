@@ -403,6 +403,11 @@ void handle_project_detail_input(shell_state *const state, const uint32_t id)
 {
     apl_error error;
     apl_error_init(&error);
+    if (id == NCKEY_ESC && state->history_return_pending) {
+        set_section(state, APL_TUI_SECTION_HISTORY);
+        set_status(state, "Returned to history.");
+        return;
+    }
     if (handle_body_list_navigation(state, id)) {
         return;
     }

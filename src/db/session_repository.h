@@ -19,6 +19,8 @@ apl_status apl_session_repository_create(const apl_db_connection *connection, in
 apl_status apl_session_repository_get(const apl_db_connection *connection, int64_t team_id,
                                       int64_t event_id, int64_t id, apl_event_session *out,
                                       apl_error *error);
+apl_status apl_session_repository_get_by_id(const apl_db_connection *connection, int64_t team_id,
+                                            int64_t id, apl_event_session *out, apl_error *error);
 /* Edits the label only: a session's owning event is stable. */
 apl_status apl_session_repository_update(const apl_db_connection *connection, int64_t team_id,
                                          int64_t event_id, int64_t id, const char *label,

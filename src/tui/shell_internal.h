@@ -105,6 +105,7 @@ typedef enum shell_dialog_context {
     SHELL_DIALOG_CONTEXT_MEMBERSHIP_END,
     SHELL_DIALOG_CONTEXT_DRIVER_PICKER,
     SHELL_DIALOG_CONTEXT_ACTIVITY_DETAIL,
+    SHELL_DIALOG_CONTEXT_HISTORY_DATES,
     SHELL_DIALOG_CONTEXT_MONEY_CURRENCY,
     SHELL_DIALOG_CONTEXT_MONEY_ENTRY,
     SHELL_DIALOG_CONTEXT_MONEY_REVIEW,
@@ -137,8 +138,8 @@ typedef enum shell_dialog_context {
     SHELL_DIALOG_CONTEXT_OUTCOME_CONFLICT,
 } shell_dialog_context;
 
-static constexpr int APL_TUI_SCROLL_STEP = 3;
-static constexpr int64_t APL_TUI_DOUBLE_CLICK_MS = 500;
+[[maybe_unused]] static constexpr int APL_TUI_SCROLL_STEP = 3;
+[[maybe_unused]] static constexpr int64_t APL_TUI_DOUBLE_CLICK_MS = 500;
 
 /* Keep this private, process-lifetime state grouped by feature; optimizing the
  * padding would make cross-screen state brittle for a negligible one-instance
@@ -211,6 +212,8 @@ typedef struct shell_state {
     unsigned history_date_preset;
     unsigned history_action_filter;
     unsigned history_entity_filter;
+    char history_from_date[APL_REFERENCE_DATE_MAX];
+    char history_to_date[APL_REFERENCE_DATE_MAX];
     shell_dialog_context dialog_context;
     int driver_choice_mode;
     unsigned driver_choice_count;
@@ -230,6 +233,8 @@ typedef struct shell_state {
     bool include_archived_drivers;
     bool people_all_teams;
     bool history_all_teams;
+    bool history_return_pending;
+    bool history_scope_has_activity;
     apl_tui_theme theme;
     bool picker_include_archived;
     bool team_focus;
@@ -325,6 +330,10 @@ typedef struct shell_state {
 
 void handle_dialog_input(shell_state *state, const ncinput *input);
 void set_section(shell_state *state, apl_tui_section section);
+void format_history_identity(const apl_activity_event *event, char *out, size_t out_size);
+const char *history_empty_message(const shell_state *state);
+apl_status open_history_record(shell_state *state, const apl_activity_event *event,
+                               apl_error *error);
 void switch_section(shell_state *state, bool forward);
 void shell_save_view_state(shell_state *state, apl_tui_section section);
 void shell_restore_view_state(shell_state *state, apl_tui_section section);

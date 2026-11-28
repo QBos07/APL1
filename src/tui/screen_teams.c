@@ -466,6 +466,11 @@ void handle_detail_input(shell_state *const state, const uint32_t id)
 {
     switch (id) {
     case NCKEY_ESC:
+        if (state->history_return_pending) {
+            set_section(state, APL_TUI_SECTION_HISTORY);
+            set_status(state, "Returned to history.");
+            return;
+        }
         apl_tui_list_set_count(&state->list, state->team_count);
         state->screen = state->any_teams ? SHELL_SCREEN_TEAM_LIST : SHELL_SCREEN_WELCOME;
         return;

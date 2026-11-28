@@ -86,3 +86,29 @@ void apl_session_detail_free(apl_session_detail *const detail)
     free(detail->rows);
     *detail = (apl_session_detail){};
 }
+
+apl_status apl_session_detail_load_by_id(const apl_app *const app, const int64_t team_id,
+                                         const int64_t session_id, apl_session_detail *const out,
+                                         apl_error *const error)
+{
+    if (app == nullptr) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "invalid session detail arguments");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    apl_event_session session = {};
+    const apl_status status =
+        apl_session_repository_get_by_id(&app->db, team_id, session_id, &session, error);
+    return status == APL_OK
+               ? apl_session_detail_load(app, team_id, session.event_id, session_id, out, error)
+               : status;
+}
+
+apl_status apl_outcome_detail_get(const apl_app *const app, const int64_t team_id, const int64_t id,
+                                  apl_outcome *const out, apl_error *const error)
+{
+    if (app == nullptr) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "invalid outcome lookup arguments");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    return apl_outcome_repository_get(&app->db, team_id, id, out, error);
+}

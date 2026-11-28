@@ -49,22 +49,22 @@ typedef enum apl_tui_layout_mode {
 
 /** Smallest terminal the shared frame supports. 80x24 is the recommended
  *  interactive size; 40x10 is the functional minimum. */
-static constexpr unsigned APL_TUI_MIN_ROWS = 10;
-static constexpr unsigned APL_TUI_MIN_COLS = 40;
+[[maybe_unused]] static constexpr unsigned APL_TUI_MIN_ROWS = 10;
+[[maybe_unused]] static constexpr unsigned APL_TUI_MIN_COLS = 40;
 
 /** Normal mode starts at this size; smaller (but supported) terminals use the
  *  compact rail/dialog treatment. */
-static constexpr unsigned APL_TUI_NORMAL_MIN_ROWS = 18;
-static constexpr unsigned APL_TUI_NORMAL_MIN_COLS = 80;
+[[maybe_unused]] static constexpr unsigned APL_TUI_NORMAL_MIN_ROWS = 18;
+[[maybe_unused]] static constexpr unsigned APL_TUI_NORMAL_MIN_COLS = 80;
 
 /** Fixed vertical regions: window bar and status bar. */
-static constexpr unsigned APL_TUI_CHROME_ROWS = 2;
+[[maybe_unused]] static constexpr unsigned APL_TUI_CHROME_ROWS = 2;
 
 /** Tab-rail widths and team-switcher heights. */
-static constexpr unsigned APL_TUI_RAIL_COLS_NORMAL = 22;
-static constexpr unsigned APL_TUI_RAIL_COLS_COMPACT = 18;
-static constexpr unsigned APL_TUI_SWITCHER_ROWS_NORMAL = 2;
-static constexpr unsigned APL_TUI_SWITCHER_ROWS_COMPACT = 1;
+[[maybe_unused]] static constexpr unsigned APL_TUI_RAIL_COLS_NORMAL = 22;
+[[maybe_unused]] static constexpr unsigned APL_TUI_RAIL_COLS_COMPACT = 18;
+[[maybe_unused]] static constexpr unsigned APL_TUI_SWITCHER_ROWS_NORMAL = 2;
+[[maybe_unused]] static constexpr unsigned APL_TUI_SWITCHER_ROWS_COMPACT = 1;
 
 /** Computed region rectangles for one terminal size. */
 typedef struct apl_tui_layout {

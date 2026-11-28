@@ -33,5 +33,9 @@ void apl_event_detail_free(apl_event_detail *detail);
 apl_status apl_session_detail_load(const apl_app *app, int64_t team_id, int64_t event_id,
                                    int64_t session_id, apl_session_detail *out, apl_error *error);
 void apl_session_detail_free(apl_session_detail *detail);
+apl_status apl_session_detail_load_by_id(const apl_app *app, int64_t team_id, int64_t session_id,
+                                         apl_session_detail *out, apl_error *error);
+apl_status apl_outcome_detail_get(const apl_app *app, int64_t team_id, int64_t id, apl_outcome *out,
+                                  apl_error *error);
 
 #endif

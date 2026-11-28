@@ -18,7 +18,7 @@ Test(record, kinds_have_stable_codes_and_labels)
 
 Test(record, codes_round_trip)
 {
-    for (int kind = APL_RECORD_TEAM; kind <= APL_RECORD_PROJECT; ++kind) {
+    for (int kind = APL_RECORD_TEAM; kind <= APL_RECORD_DRIVER_OUTCOME; ++kind) {
         const apl_record_kind expected = (apl_record_kind)kind;
         cr_assert_eq(apl_record_kind_from_code(apl_record_kind_code(expected)), expected);
     }

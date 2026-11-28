@@ -41,6 +41,9 @@ typedef enum apl_record_kind {
     APL_RECORD_PART_TYPE,
     APL_RECORD_PART_UNIT,
     APL_RECORD_LIFECYCLE_EVENT,
+    APL_RECORD_EVENT,
+    APL_RECORD_SESSION,
+    APL_RECORD_DRIVER_OUTCOME,
 } apl_record_kind;
 
 /** Stable storage code (for example "team"), or "" for an invalid kind. */

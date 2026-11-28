@@ -39,6 +39,7 @@ static void handle_input(shell_state *state, const ncinput *input);
 
 void set_section(shell_state *const state, const apl_tui_section section)
 {
+    state->history_return_pending = false;
     if (state->section == APL_TUI_SECTION_EVENTS)
         clear_outcome_batch(state);
     state->project_return_pending = false;
@@ -441,10 +442,11 @@ static const char *context_key_hint(const shell_state *const state)
         return "n new | Enter open | a archived | Esc team";
     case SHELL_SCREEN_CAR_DETAIL:
         return "e edit | x archive | Esc cars";
+    case SHELL_SCREEN_HISTORY_LIST:
+        return "Enter detail | o open | a team | f type | d preset | D dates | c clear";
     case SHELL_SCREEN_PLACEHOLDER:
     case SHELL_SCREEN_PEOPLE_LIST:
     case SHELL_SCREEN_PERSON_DETAIL:
-    case SHELL_SCREEN_HISTORY_LIST:
     case SHELL_SCREEN_MONEY_LIST:
     case SHELL_SCREEN_MONEY_DETAIL:
     case SHELL_SCREEN_BUDGET_LIST:

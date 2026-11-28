@@ -19,7 +19,7 @@ static constexpr size_t APL_TUI_COMMAND_NAME_MAX = 64;
 static constexpr size_t APL_TUI_COMMAND_OPTION_MAX = 32;
 static constexpr size_t APL_TUI_COMMAND_ERROR_MAX = 256;
 static constexpr size_t APL_TUI_COMMAND_SUGGESTION_MAX = 256;
-static constexpr size_t APL_TUI_COMMAND_HELP_MAX = 4096;
+[[maybe_unused]] static constexpr size_t APL_TUI_COMMAND_HELP_MAX = 4096;
 
 typedef enum apl_tui_command_id {
     APL_TUI_COMMAND_NONE = 0,

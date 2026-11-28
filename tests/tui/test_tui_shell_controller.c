@@ -4,18 +4,307 @@
 #include <criterion/criterion.h>
 
 #include "tui/shell_internal.h"
+#include "test_support.h"
 
 Test(shell_controller, history_filter_counts_include_all)
 {
-    cr_assert_eq(history_entity_filter_count(), 10);
+    cr_assert_eq(history_entity_filter_count(), 16);
     cr_assert_gt(history_action_filter_count(), history_entity_filter_count());
     cr_assert_str_eq(history_entity_filter_name(0), "");
     cr_assert_str_eq(history_entity_filter_name(1), "team");
     cr_assert_str_eq(history_entity_filter_name(7), "budget_plan");
     cr_assert_str_eq(history_entity_filter_name(8), "project");
     cr_assert_str_eq(history_entity_filter_name(9), "project_update");
+    cr_assert_str_eq(history_entity_filter_name(10), "part_type");
+    cr_assert_str_eq(history_entity_filter_name(11), "part_unit");
+    cr_assert_str_eq(history_entity_filter_name(12), "lifecycle_event");
+    cr_assert_str_eq(history_entity_filter_name(13), "event");
+    cr_assert_str_eq(history_entity_filter_name(14), "event_session");
+    cr_assert_str_eq(history_entity_filter_name(15), "driver_outcome");
     cr_assert_str_eq(history_action_filter_name(0), "");
     cr_assert_str_eq(history_action_filter_name(1), "team_created");
+}
+
+Test(shell_controller, history_rows_identify_records_and_empty_states)
+{
+    apl_activity_event event = {.entity_id = 42};
+    (void)snprintf(event.entity_type, sizeof(event.entity_type), "ledger_entry");
+    char identity[128];
+    format_history_identity(&event, identity, sizeof(identity));
+    cr_assert_str_eq(identity, "ledger_entry #42");
+    event.entity_id = 0;
+    format_history_identity(&event, identity, sizeof(identity));
+    cr_assert_str_eq(identity, "ledger_entry (no id)");
+    format_history_identity(nullptr, identity, sizeof(identity));
+    cr_assert_str_eq(identity, "unknown record");
+
+    shell_state state = {};
+    cr_assert_str_eq(history_empty_message(&state),
+                     "Choose an active team to view its history, or select all teams.");
+    state.history_all_teams = true;
+    cr_assert_str_eq(history_empty_message(&state), "No activity recorded in this scope yet.");
+    state.history_entity_filter = 1;
+    cr_assert_str_eq(history_empty_message(&state), "No activity recorded in this scope yet.");
+    state.history_scope_has_activity = true;
+    cr_assert_str_eq(history_empty_message(&state),
+                     "No activity matches these filters. Clear filters to see more.");
+}
+
+Test(shell_controller, history_team_navigation_restores_filters_and_selection)
+{
+    char dir[APL_TEST_DIR_MAX];
+    char path[APL_TEST_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_temp_dir(dir, sizeof(dir), &error), APL_OK);
+    (void)snprintf(path, sizeof(path), "%s/data.sqlite3", dir);
+    apl_app app = {};
+    const apl_app_config config = {.database_path = path};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
+    apl_team team = {};
+    cr_assert_eq(apl_team_service_create(&app, "History team", "", &team, &error), APL_OK);
+
+    shell_state state = {.app = &app,
+                         .active_team = team,
+                         .active_status = APL_ACTIVE_TEAM_ACTIVE,
+                         .section = APL_TUI_SECTION_HISTORY,
+                         .screen = SHELL_SCREEN_HISTORY_LIST,
+                         .history_entity_filter = 1};
+    apl_tui_list_init(&state.list, 5);
+    apl_tui_list_init(&state.tabs, 5);
+    cr_assert_eq(load_history(&state, &error), APL_OK);
+    cr_assert_gt(state.event_count, 0);
+    const int64_t selected_id = state.events[state.list.selected].id;
+    handle_history_input(&state, 'D');
+    apl_tui_dialog_set_field_value(&state.dialog, 0, "2099-01-01");
+    apl_tui_dialog_set_field_value(&state.dialog, 1, "2000-01-01");
+    const ncinput enter = {.id = NCKEY_ENTER};
+    handle_dialog_input(&state, &enter);
+    cr_assert(apl_tui_dialog_active(&state.dialog));
+    cr_assert(state.dialog.fields[1].invalid);
+    apl_tui_dialog_set_field_value(&state.dialog, 0, "2000-01-01");
+    apl_tui_dialog_set_field_value(&state.dialog, 1, "2099-12-31");
+    handle_dialog_input(&state, &enter);
+    cr_assert_not(apl_tui_dialog_active(&state.dialog));
+    cr_assert_str_eq(state.history_filter.from_date, "2000-01-01");
+    cr_assert_str_eq(state.history_filter.to_date, "2099-12-31");
+    cr_assert_str_eq(state.history_filter.entity_type, "team");
+    cr_assert_eq(state.history_filter.team_id, team.id);
+    cr_assert_eq(open_history_record(&state, &state.events[state.list.selected], &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_TEAM_DETAIL);
+    cr_assert_eq(state.detail.id, team.id);
+    handle_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.history_entity_filter, 1);
+    cr_assert_str_eq(state.history_filter.from_date, "2000-01-01");
+    cr_assert_str_eq(state.history_filter.to_date, "2099-12-31");
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+    cr_assert_not(state.history_return_pending);
+
+    apl_season season = {};
+    cr_assert_eq(apl_season_service_create(&app, team.id, "2026", "", "", "", &season, &error),
+                 APL_OK);
+    apl_activity_event target = {.team_id = team.id, .entity_id = season.id};
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "season");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_SEASON_DETAIL);
+    cr_assert_eq(state.season_detail.id, season.id);
+    handle_season_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_car car = {};
+    cr_assert_eq(apl_car_service_create(&app, team.id, "Car", "", "", &car, &error), APL_OK);
+    target.entity_id = car.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "car");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_CAR_DETAIL);
+    cr_assert_eq(state.car_detail.id, car.id);
+    handle_car_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_driver driver = {};
+    cr_assert_eq(apl_driver_service_create(&app, "Driver", "", "", &driver, &error), APL_OK);
+    target = (apl_activity_event){.entity_id = driver.id};
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "driver");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_PERSON_DETAIL);
+    cr_assert_eq(state.driver_detail.id, driver.id);
+    handle_person_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_membership membership = {};
+    cr_assert_eq(apl_membership_service_create(&app, team.id, driver.id, "2026-01-01", "", "", "",
+                                               &membership, &error),
+                 APL_OK);
+    target.team_id = team.id;
+    target.entity_id = membership.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "membership");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_PERSON_DETAIL);
+    cr_assert_eq(state.driver_detail.id, driver.id);
+    cr_assert_eq(state.membership_count, 1);
+    cr_assert_eq(state.memberships[0].id, membership.id);
+    handle_person_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_part_type type = {};
+    cr_assert_eq(apl_part_type_service_create(&app, team.id, "Aero", "Wing", "", "", &type, &error),
+                 APL_OK);
+    target = (apl_activity_event){.team_id = team.id, .entity_id = type.id};
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "part_type");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_PART_TYPE_DETAIL);
+    cr_assert_eq(state.part_type_detail.id, type.id);
+    handle_part_type_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_part_unit unit = {};
+    cr_assert_eq(
+        apl_part_unit_service_create(&app, team.id, type.id, "S1", "", "", "", &unit, &error),
+        APL_OK);
+    target.entity_id = unit.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "part_unit");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_PART_UNIT_DETAIL);
+    cr_assert_eq(state.part_unit_detail.id, unit.id);
+    handle_part_unit_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_lifecycle_event lifecycle = {};
+    cr_assert_eq(apl_lifecycle_service_repair(&app, team.id, unit.id, 0, "", "2026-01-02", "", "",
+                                              "", "", &lifecycle, &error),
+                 APL_OK);
+    target.entity_id = lifecycle.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "lifecycle_event");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_PART_UNIT_DETAIL);
+    cr_assert_eq(state.part_unit_detail.id, unit.id);
+    cr_assert_eq(state.unit_events[state.list.selected].event.id, lifecycle.id);
+    handle_part_unit_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_event race = {};
+    cr_assert_eq(
+        apl_event_service_create(&app, team.id, 0, "Race", "2026-01-01", "", "", &race, &error),
+        APL_OK);
+    target = (apl_activity_event){.team_id = team.id, .entity_id = race.id};
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "event");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_EVENT_DETAIL);
+    cr_assert_eq(state.race_event_detail.event.id, race.id);
+    handle_events_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_event_session session = {};
+    cr_assert_eq(apl_session_service_create(&app, team.id, race.id, "Race", &session, &error),
+                 APL_OK);
+    target.entity_id = session.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "event_session");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_SESSION_DETAIL);
+    cr_assert_eq(state.race_session_detail.session.id, session.id);
+    handle_events_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    const apl_outcome input = {
+        .team_id = team.id, .event_id = race.id, .session_id = session.id, .driver_id = driver.id};
+    apl_outcome outcome = {};
+    cr_assert_eq(apl_outcome_service_save(&app, APL_OUTCOME_CREATE, &input, &outcome, &error),
+                 APL_OK);
+    target.entity_id = outcome.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "driver_outcome");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_SESSION_DETAIL);
+    cr_assert_eq(state.race_session_detail.rows[state.list.selected].outcome.id, outcome.id);
+    handle_events_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    cr_assert_eq(apl_team_service_set_currency(&app, team.id, "EUR", &team, &error), APL_OK);
+    apl_budget_plan plan = {};
+    cr_assert_eq(apl_budget_service_save(&app, team.id, 0, "2026-01-01", "2026-12-31", "100.00",
+                                         "Aero", 0, "", &plan, &error),
+                 APL_OK);
+    target.entity_id = plan.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "budget_plan");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert(apl_tui_dialog_active(&state.dialog));
+    cr_assert_not_null(strstr(state.dialog.message, "Aero"));
+    cr_assert_not_null(strstr(state.dialog.message, "2026-01-01"));
+    const ncinput dismiss = {.id = NCKEY_ESC};
+    handle_dialog_input(&state, &dismiss);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+    cr_assert_eq(apl_budget_service_archive(&app, team.id, plan.id, &plan, &error), APL_OK);
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_not_null(strstr(state.dialog.message, "(archived)"));
+    handle_dialog_input(&state, &dismiss);
+
+    apl_ledger_entry entry = {};
+    cr_assert_eq(apl_ledger_service_post_income(&app, team.id, "12.00", "2026-01-01", "sales",
+                                                "Income", &entry, &error),
+                 APL_OK);
+    target.entity_id = entry.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "ledger_entry");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_MONEY_DETAIL);
+    cr_assert_eq(state.entry_detail.id, entry.id);
+    handle_money_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_project project = {};
+    cr_assert_eq(apl_project_service_create(&app, team.id, "Test project", "", "", "", "", "", 0, 0,
+                                            "", &project, &error),
+                 APL_OK);
+    target.entity_id = project.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "project");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_PROJECT_DETAIL);
+    cr_assert_eq(state.project_detail.id, project.id);
+    handle_project_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+
+    apl_project_update update = {};
+    cr_assert_eq(apl_project_service_log_update(&app, team.id, project.id, "2026-02-01",
+                                                "First update", "", "", &update, &project, &error),
+                 APL_OK);
+    target.entity_id = update.id;
+    (void)snprintf(target.entity_type, sizeof(target.entity_type), "project_update");
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_OK);
+    cr_assert_eq(state.screen, SHELL_SCREEN_PROJECT_DETAIL);
+    cr_assert_eq(state.project_detail.id, project.id);
+    cr_assert_eq(state.project_update_count, 1);
+    cr_assert_eq(state.project_updates[0].id, update.id);
+    handle_project_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_id);
+    target.team_id = team.id + 1000;
+    cr_assert_eq(open_history_record(&state, &target, &error), APL_ERR_INVALID_ARGUMENT);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+
+    apl_activity_event missing = {.entity_id = 999999};
+    (void)snprintf(missing.entity_type, sizeof(missing.entity_type), "team");
+    cr_assert_eq(open_history_record(&state, &missing, &error), APL_ERR_NOT_FOUND);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    (void)snprintf(missing.entity_type, sizeof(missing.entity_type), "unsupported");
+    cr_assert_eq(open_history_record(&state, &missing, &error), APL_ERR_INVALID_ARGUMENT);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+
+    apl_team_service_free_list(state.teams);
+    free_reference_lists(&state);
+    apl_app_stop(&app);
+    cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
 }
 
 Test(shell_controller, money_and_budget_filter_bars_are_stable)

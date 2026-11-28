@@ -219,6 +219,32 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         close_shell_dialog(state);
         return;
     }
+    if (state->dialog_context == SHELL_DIALOG_CONTEXT_HISTORY_DATES) {
+        if (result == APL_TUI_DIALOG_DISMISSED) {
+            close_shell_dialog(state);
+            return;
+        }
+        const apl_tui_dialog_field *const from = apl_tui_dialog_field_at(&state->dialog, 0);
+        const apl_tui_dialog_field *const to = apl_tui_dialog_field_at(&state->dialog, 1);
+        char start[APL_REFERENCE_DATE_MAX] = "";
+        char end[APL_REFERENCE_DATE_MAX] = "";
+        if (apl_reference_date_normalize(from->value, "From", start, sizeof(start), &error) !=
+            APL_OK) {
+            apl_tui_dialog_set_field_error(&state->dialog, 0, apl_error_message(&error));
+            return;
+        }
+        if (apl_reference_date_normalize(to->value, "To", end, sizeof(end), &error) != APL_OK ||
+            apl_reference_date_range_validate(start, end, "History", &error) != APL_OK) {
+            apl_tui_dialog_set_field_error(&state->dialog, 1, apl_error_message(&error));
+            return;
+        }
+        (void)snprintf(state->history_from_date, sizeof(state->history_from_date), "%s", start);
+        (void)snprintf(state->history_to_date, sizeof(state->history_to_date), "%s", end);
+        state->history_date_preset = 0;
+        close_shell_dialog(state);
+        reload_history_with_status(state, "History date range applied.");
+        return;
+    }
 
     if (state->dialog_context >= SHELL_DIALOG_CONTEXT_SEASON_CREATE &&
         state->dialog_context <= SHELL_DIALOG_CONTEXT_MEMBERSHIP_END) {

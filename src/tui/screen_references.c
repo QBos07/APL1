@@ -482,6 +482,11 @@ void handle_season_list_input(shell_state *const state, const uint32_t id)
 
 void handle_season_detail_input(shell_state *const state, const uint32_t id)
 {
+    if (id == NCKEY_ESC && state->history_return_pending) {
+        set_section(state, APL_TUI_SECTION_HISTORY);
+        set_status(state, "Returned to history.");
+        return;
+    }
     switch (id) {
     case NCKEY_ESC: {
         apl_error error;
@@ -577,6 +582,11 @@ void handle_car_list_input(shell_state *const state, const uint32_t id)
 
 void handle_car_detail_input(shell_state *const state, const uint32_t id)
 {
+    if (id == NCKEY_ESC && state->history_return_pending) {
+        set_section(state, APL_TUI_SECTION_HISTORY);
+        set_status(state, "Returned to history.");
+        return;
+    }
     switch (id) {
     case NCKEY_ESC: {
         apl_error error;

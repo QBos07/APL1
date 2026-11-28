@@ -36,7 +36,7 @@ static constexpr size_t APL_TUI_DIALOG_FIELD_ERROR_MAX = 160;
 static constexpr size_t APL_TUI_DIALOG_VALIDATION_MAX = 256;
 static constexpr size_t APL_TUI_DIALOG_OPTIONS_MAX = 48;
 static constexpr size_t APL_TUI_DIALOG_OPTION_LABEL_MAX = 160;
-static constexpr unsigned APL_TUI_DIALOG_CONTENT_ROW = 3;
+[[maybe_unused]] static constexpr unsigned APL_TUI_DIALOG_CONTENT_ROW = 3;
 
 typedef struct apl_tui_dialog_field {
     char label[APL_TUI_DIALOG_FIELD_LABEL_MAX];

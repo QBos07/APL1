@@ -1055,7 +1055,8 @@ void handle_money_detail_input(shell_state *const state, const uint32_t id)
     switch (id) {
     case NCKEY_UP:
     case NCKEY_DOWN: {
-        if (state->project_return_pending || state->parts_return_pending) {
+        if (state->project_return_pending || state->parts_return_pending ||
+            state->history_return_pending) {
             return;
         }
         apl_tui_list_move(&state->list, id == NCKEY_UP ? -1 : 1);
@@ -1068,6 +1069,11 @@ void handle_money_detail_input(shell_state *const state, const uint32_t id)
                                   state->entry_detail.category, "");
         return;
     case NCKEY_ESC:
+        if (state->history_return_pending) {
+            set_section(state, APL_TUI_SECTION_HISTORY);
+            set_status(state, "Returned to history.");
+            return;
+        }
         if (state->parts_return_pending) {
             apl_error error;
             apl_error_init(&error);

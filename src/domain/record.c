@@ -31,6 +31,12 @@ const char *apl_record_kind_code(const apl_record_kind kind)
         return "part_unit";
     case APL_RECORD_LIFECYCLE_EVENT:
         return "lifecycle_event";
+    case APL_RECORD_EVENT:
+        return "event";
+    case APL_RECORD_SESSION:
+        return "event_session";
+    case APL_RECORD_DRIVER_OUTCOME:
+        return "driver_outcome";
     case APL_RECORD_NONE:
         return "";
     }
@@ -66,6 +72,12 @@ const char *apl_record_kind_label(const apl_record_kind kind)
         return "Part unit";
     case APL_RECORD_LIFECYCLE_EVENT:
         return "Lifecycle event";
+    case APL_RECORD_EVENT:
+        return "Event";
+    case APL_RECORD_SESSION:
+        return "Session";
+    case APL_RECORD_DRIVER_OUTCOME:
+        return "Driver outcome";
     case APL_RECORD_NONE:
         return "Unknown";
     }
@@ -77,7 +89,7 @@ apl_record_kind apl_record_kind_from_code(const char *const code)
     if (code == nullptr) {
         return APL_RECORD_NONE;
     }
-    for (int kind = APL_RECORD_TEAM; kind <= APL_RECORD_LIFECYCLE_EVENT; ++kind) {
+    for (int kind = APL_RECORD_TEAM; kind <= APL_RECORD_DRIVER_OUTCOME; ++kind) {
         if (strcmp(code, apl_record_kind_code((apl_record_kind)kind)) == 0) {
             return (apl_record_kind)kind;
         }
