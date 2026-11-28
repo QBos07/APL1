@@ -16,6 +16,42 @@ static apl_team create_team(apl_test_db *const db, const char *const name, const
     return team;
 }
 
+Test(team_repository, name_search_is_literal_case_insensitive_and_respects_archive_scope)
+{
+    apl_test_db db = {};
+    apl_error err;
+    apl_error_init(&err);
+    cr_assert_eq(apl_test_db_open(&db, &err), APL_OK);
+    const apl_team first = create_team(&db, "Team Alpha", "hidden phrase");
+    const apl_team second = create_team(&db, "Team Beta", "");
+    apl_team archived = {};
+    cr_assert_eq(apl_team_repository_archive(&db.connection, second.id, &archived, &err), APL_OK);
+    apl_team *teams = nullptr;
+    size_t count = 0;
+    cr_assert_eq(apl_team_repository_search(&db.connection, false, "ALP", &teams, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_eq(teams[0].id, first.id);
+    apl_team_repository_free_list(teams);
+    cr_assert_eq(apl_team_repository_search(&db.connection, false, "team", &teams, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    apl_team_repository_free_list(teams);
+    cr_assert_eq(apl_team_repository_search(&db.connection, true, "team", &teams, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 2);
+    apl_team_repository_free_list(teams);
+    cr_assert_eq(apl_team_repository_search(&db.connection, true, "%", &teams, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 0);
+    apl_team_repository_free_list(teams);
+    cr_assert_eq(apl_team_repository_search(&db.connection, true, "hidden", &teams, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 0);
+    apl_team_repository_free_list(teams);
+    cr_assert_eq(apl_test_db_close(&db, &err), APL_OK);
+}
+
 Test(team_repository, create_stores_normalized_team_without_seeding_others)
 {
     apl_test_db db = {};

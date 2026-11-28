@@ -224,3 +224,18 @@ void apl_driver_service_free_list(apl_driver *const drivers)
 {
     apl_driver_repository_free_list(drivers);
 }
+
+apl_status apl_driver_service_search(const apl_app *const app, const int64_t team_id,
+                                     const bool include_archived, const char *const search,
+                                     apl_driver **const out_drivers, size_t *const out_count,
+                                     apl_error *const error)
+{
+    if (app == nullptr || team_id < 0) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "driver search arguments are invalid");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    return apl_use_case_with_context(apl_driver_repository_search(&app->db, team_id,
+                                                                  include_archived, search,
+                                                                  out_drivers, out_count, error),
+                                     "cannot search drivers", error);
+}

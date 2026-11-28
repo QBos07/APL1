@@ -336,10 +336,10 @@ static apl_status collect_memberships(sqlite3 *const handle, sqlite3_stmt *const
     return APL_OK;
 }
 
-apl_status apl_membership_repository_list_for_team(const apl_db_connection *const connection,
-                                                   const int64_t team_id, const bool include_ended,
-                                                   apl_membership **const out_memberships,
-                                                   size_t *const out_count, apl_error *const error)
+apl_status apl_membership_repository_search_for_team(
+    const apl_db_connection *const connection, const int64_t team_id, const bool include_ended,
+    const char *const search, apl_membership **const out_memberships, size_t *const out_count,
+    apl_error *const error)
 {
     if (connection == nullptr || out_memberships == nullptr || out_count == nullptr ||
         team_id <= 0) {
@@ -358,6 +358,10 @@ apl_status apl_membership_repository_list_for_team(const apl_db_connection *cons
     if (sqlite3_prepare_v2(handle,
                            "SELECT " MEMBERSHIP_COLUMNS " FROM team_driver_memberships "
                            "WHERE team_id = ?1 AND (?2 = 1 OR end_date IS NULL) "
+                           "AND (instr(lower(role),lower(?3)) > 0 OR EXISTS "
+                           "(SELECT 1 FROM drivers d WHERE d.id=driver_id AND "
+                           "(instr(lower(d.name),lower(?3)) > 0 OR "
+                           "instr(lower(d.short_name),lower(?3)) > 0))) "
                            "ORDER BY (end_date IS NOT NULL) ASC, start_date DESC, id DESC;",
                            -1, &statement, nullptr) != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot prepare membership list: %s",
@@ -366,10 +370,20 @@ apl_status apl_membership_repository_list_for_team(const apl_db_connection *cons
     }
     sqlite3_bind_int64(statement, 1, team_id);
     sqlite3_bind_int(statement, 2, include_ended ? 1 : 0);
+    sqlite3_bind_text(statement, 3, search != nullptr ? search : "", -1, SQLITE_TRANSIENT);
     const apl_status status =
         collect_memberships(handle, statement, out_memberships, out_count, error);
     sqlite3_finalize(statement);
     return status;
+}
+
+apl_status apl_membership_repository_list_for_team(const apl_db_connection *const connection,
+                                                   const int64_t team_id, const bool include_ended,
+                                                   apl_membership **const out_memberships,
+                                                   size_t *const out_count, apl_error *const error)
+{
+    return apl_membership_repository_search_for_team(connection, team_id, include_ended, "",
+                                                     out_memberships, out_count, error);
 }
 
 apl_status apl_membership_repository_list_for_driver(const apl_db_connection *const connection,

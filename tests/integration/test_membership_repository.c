@@ -26,6 +26,49 @@ static apl_driver make_driver(apl_test_db *const db, const char *const name)
     return driver;
 }
 
+Test(membership_repository, search_respects_team_and_ended_scope)
+{
+    apl_test_db db = {};
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_db_open(&db, &error), APL_OK);
+    const apl_team a = make_team(&db, "A");
+    const apl_team b = make_team(&db, "B");
+    const apl_driver driver = make_driver(&db, "Alex Driver");
+    apl_membership current = {}, ended = {}, foreign = {};
+    cr_assert_eq(apl_membership_repository_create(&db.connection, a.id, driver.id, "2024-01-01", "",
+                                                  "Reserve", "private", &current, &error),
+                 APL_OK);
+    cr_assert_eq(apl_membership_repository_create(&db.connection, a.id, driver.id, "2022-01-01",
+                                                  "2023-01-01", "Reserve", "", &ended, &error),
+                 APL_OK);
+    cr_assert_eq(apl_membership_repository_create(&db.connection, b.id, driver.id, "2024-01-01", "",
+                                                  "Reserve", "", &foreign, &error),
+                 APL_OK);
+    apl_membership *rows = nullptr;
+    size_t count = 0;
+    cr_assert_eq(apl_membership_repository_search_for_team(&db.connection, a.id, false, "RESERVE",
+                                                           &rows, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_eq(rows[0].id, current.id);
+    apl_membership_repository_free_list(rows);
+    cr_assert_eq(apl_membership_repository_search_for_team(&db.connection, a.id, true, "alex",
+                                                           &rows, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 2);
+    apl_membership_repository_free_list(rows);
+    cr_assert_eq(apl_membership_repository_search_for_team(&db.connection, a.id, true, "private",
+                                                           &rows, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 0);
+    apl_membership_repository_free_list(rows);
+    cr_assert_eq(apl_membership_repository_search_for_team(&db.connection, 0, true, "", &rows,
+                                                           &count, &error),
+                 APL_ERR_INVALID_ARGUMENT);
+    cr_assert_eq(apl_test_db_close(&db, &error), APL_OK);
+}
+
 Test(driver_repository, duplicate_names_remain_distinct_and_archive_round_trips)
 {
     apl_test_db db = {};

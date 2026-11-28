@@ -316,6 +316,10 @@ void draw_team_list(shell_state *const state)
     }
 
     if (state->team_count == 0) {
+        if (state->team_search[0]) {
+            apl_tui_frame_draw_line(body, 0, "No teams match the search. Press C to clear it.");
+            return;
+        }
         if (state->any_teams && !state->include_archived) {
             apl_tui_frame_draw_line(body, 0, "No active teams. Press a to show archived teams.");
         } else {
@@ -432,6 +436,21 @@ void handle_list_input(shell_state *const state, const uint32_t id)
         return;
     }
     switch (id) {
+    case '/':
+        apl_tui_dialog_open_form(&state->dialog, "Search teams",
+                                 "Team name; literal ASCII-case-insensitive substring.");
+        (void)apl_tui_dialog_add_field(&state->dialog, "Search", state->team_search, false);
+        state->dialog_context = SHELL_DIALOG_CONTEXT_SECTION_SEARCH;
+        apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
+        return;
+    case 'C':
+        state->team_search[0] = '\0';
+        if (refresh_teams(state, 0, &error) != APL_OK) {
+            show_error_dialog(state, &error);
+        } else {
+            set_status(state, "Team search cleared.");
+        }
+        return;
     case 'n':
     case 'N':
         open_create_form(state);

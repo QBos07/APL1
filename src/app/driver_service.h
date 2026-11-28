@@ -31,6 +31,10 @@ apl_status apl_driver_service_list_for_team(const apl_app *app, int64_t team_id,
                                             bool include_archived, apl_driver **out_drivers,
                                             size_t *out_count, apl_error *error);
 
+apl_status apl_driver_service_search(const apl_app *app, int64_t team_id, bool include_archived,
+                                     const char *search, apl_driver **out_drivers,
+                                     size_t *out_count, apl_error *error);
+
 void apl_driver_service_free_list(apl_driver *drivers);
 
 #endif /* APL_APP_DRIVER_SERVICE_H */

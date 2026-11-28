@@ -272,9 +272,10 @@ apl_status apl_team_repository_set_currency(const apl_db_connection *const conne
     return APL_OK;
 }
 
-apl_status apl_team_repository_list(const apl_db_connection *const connection,
-                                    const bool include_archived, apl_team **const out_teams,
-                                    size_t *const out_count, apl_error *const error)
+apl_status apl_team_repository_search(const apl_db_connection *const connection,
+                                      const bool include_archived, const char *const search,
+                                      apl_team **const out_teams, size_t *const out_count,
+                                      apl_error *const error)
 {
     if (connection == nullptr || out_teams == nullptr || out_count == nullptr) {
         apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "team list arguments are nullptr");
@@ -293,6 +294,7 @@ apl_status apl_team_repository_list(const apl_db_connection *const connection,
     if (sqlite3_prepare_v2(handle,
                            "SELECT " TEAM_COLUMNS " FROM teams "
                            "WHERE (?1 = 1 OR archived = 0) "
+                           "AND instr(lower(name), lower(?2)) > 0 "
                            "ORDER BY archived ASC, name COLLATE NOCASE ASC;",
                            -1, &statement, nullptr) != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot prepare team list: %s",
@@ -300,6 +302,7 @@ apl_status apl_team_repository_list(const apl_db_connection *const connection,
         return APL_ERR_DB_QUERY;
     }
     sqlite3_bind_int(statement, 1, include_archived ? 1 : 0);
+    sqlite3_bind_text(statement, 2, search != nullptr ? search : "", -1, SQLITE_TRANSIENT);
 
     apl_team *teams = nullptr;
     size_t count = 0;
@@ -341,6 +344,14 @@ apl_status apl_team_repository_list(const apl_db_connection *const connection,
     *out_teams = teams;
     *out_count = count;
     return APL_OK;
+}
+
+apl_status apl_team_repository_list(const apl_db_connection *const connection,
+                                    const bool include_archived, apl_team **const out_teams,
+                                    size_t *const out_count, apl_error *const error)
+{
+    return apl_team_repository_search(connection, include_archived, "", out_teams, out_count,
+                                      error);
 }
 
 void apl_team_repository_free_list(apl_team *const teams)

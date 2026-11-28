@@ -32,6 +32,11 @@ apl_status apl_membership_service_list_for_team(const apl_app *app, int64_t team
                                                 apl_membership **out_memberships, size_t *out_count,
                                                 apl_error *error);
 
+apl_status apl_membership_service_search_for_team(const apl_app *app, int64_t team_id,
+                                                  bool include_ended, const char *search,
+                                                  apl_membership **out_memberships,
+                                                  size_t *out_count, apl_error *error);
+
 apl_status apl_membership_service_list_for_driver(const apl_app *app, int64_t driver_id,
                                                   apl_membership **out_memberships,
                                                   size_t *out_count, apl_error *error);

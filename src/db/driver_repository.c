@@ -323,3 +323,43 @@ void apl_driver_repository_free_list(apl_driver *const drivers)
 {
     free(drivers);
 }
+
+apl_status apl_driver_repository_search(const apl_db_connection *const connection,
+                                        const int64_t team_id, const bool include_archived,
+                                        const char *const search, apl_driver **const out_drivers,
+                                        size_t *const out_count, apl_error *const error)
+{
+    if (connection == nullptr || out_drivers == nullptr || out_count == nullptr || team_id < 0) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "driver search arguments are invalid");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    *out_drivers = nullptr;
+    *out_count = 0;
+    sqlite3 *const handle = apl_db_handle(connection);
+    if (handle == nullptr) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "database connection is closed");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    sqlite3_stmt *statement = nullptr;
+    if (sqlite3_prepare_v2(handle,
+                           "SELECT " DRIVER_COLUMNS " FROM drivers d "
+                           "WHERE (?1 = 0 OR EXISTS (SELECT 1 FROM team_driver_memberships m "
+                           "WHERE m.driver_id=d.id AND m.team_id=?1)) "
+                           "AND (?2 = 1 OR d.archived = 0) "
+                           "AND (instr(lower(d.name),lower(?3)) > 0 OR "
+                           "instr(lower(d.short_name),lower(?3)) > 0 OR "
+                           "EXISTS (SELECT 1 FROM team_driver_memberships m WHERE m.driver_id=d.id "
+                           "AND (?1=0 OR m.team_id=?1) AND instr(lower(m.role),lower(?3)) > 0)) "
+                           "ORDER BY d.archived ASC, d.name COLLATE NOCASE ASC, d.id ASC;",
+                           -1, &statement, nullptr) != SQLITE_OK) {
+        apl_error_set(error, APL_ERR_DB_QUERY, "cannot prepare driver search: %s",
+                      sqlite3_errmsg(handle));
+        return APL_ERR_DB_QUERY;
+    }
+    sqlite3_bind_int64(statement, 1, team_id);
+    sqlite3_bind_int(statement, 2, include_archived ? 1 : 0);
+    sqlite3_bind_text(statement, 3, search != nullptr ? search : "", -1, SQLITE_TRANSIENT);
+    const apl_status status = collect_drivers(handle, statement, out_drivers, out_count, error);
+    sqlite3_finalize(statement);
+    return status;
+}

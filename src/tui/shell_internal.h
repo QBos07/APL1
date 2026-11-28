@@ -106,6 +106,7 @@ typedef enum shell_dialog_context {
     SHELL_DIALOG_CONTEXT_DRIVER_PICKER,
     SHELL_DIALOG_CONTEXT_ACTIVITY_DETAIL,
     SHELL_DIALOG_CONTEXT_HISTORY_DATES,
+    SHELL_DIALOG_CONTEXT_SECTION_SEARCH,
     SHELL_DIALOG_CONTEXT_MONEY_CURRENCY,
     SHELL_DIALOG_CONTEXT_MONEY_ENTRY,
     SHELL_DIALOG_CONTEXT_MONEY_REVIEW,
@@ -235,6 +236,8 @@ typedef struct shell_state {
     bool history_all_teams;
     bool history_return_pending;
     bool history_scope_has_activity;
+    char team_search[APL_TUI_COMMAND_WORD_MAX];
+    char people_search[APL_TUI_COMMAND_WORD_MAX];
     apl_tui_theme theme;
     bool picker_include_archived;
     bool team_focus;

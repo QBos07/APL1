@@ -37,6 +37,14 @@ apl_status apl_driver_repository_list_for_team(const apl_db_connection *connecti
                                                bool include_archived, apl_driver **out_drivers,
                                                size_t *out_count, apl_error *error);
 
+/** Search name, short name, and membership role by literal ASCII-case-insensitive
+ * substring. team_id 0 explicitly searches all teams; a positive team_id
+ * restricts both membership and role matches to that team. */
+apl_status apl_driver_repository_search(const apl_db_connection *connection, int64_t team_id,
+                                        bool include_archived, const char *search,
+                                        apl_driver **out_drivers, size_t *out_count,
+                                        apl_error *error);
+
 void apl_driver_repository_free_list(apl_driver *drivers);
 
 #endif /* APL_DB_DRIVER_REPOSITORY_H */

@@ -111,6 +111,19 @@ apl_status apl_team_service_list(const apl_app *const app, const bool include_ar
         "cannot list teams", error);
 }
 
+apl_status apl_team_service_search(const apl_app *const app, const bool include_archived,
+                                   const char *const search, apl_team **const out_teams,
+                                   size_t *const out_count, apl_error *const error)
+{
+    if (app == nullptr) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "application is nullptr");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    return apl_use_case_with_context(
+        apl_team_repository_search(&app->db, include_archived, search, out_teams, out_count, error),
+        "cannot search teams", error);
+}
+
 apl_status apl_team_service_get(const apl_app *const app, const int64_t id,
                                 apl_team *const out_team, apl_error *const error)
 {

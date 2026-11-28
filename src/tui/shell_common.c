@@ -315,8 +315,8 @@ apl_status refresh_teams(shell_state *const state, const int64_t preferred_id,
 
     apl_team *teams = nullptr;
     size_t count = 0;
-    const apl_status status =
-        apl_team_service_list(state->app, state->include_archived, &teams, &count, error);
+    const apl_status status = apl_team_service_search(state->app, state->include_archived,
+                                                      state->team_search, &teams, &count, error);
     if (status != APL_OK) {
         return status;
     }

@@ -470,6 +470,16 @@ static const char *context_key_hint(const shell_state *const state)
 static void format_key_hint_line(const shell_state *const state, char *const out,
                                  const size_t out_size)
 {
+    if (state->screen == SHELL_SCREEN_TEAM_LIST || state->screen == SHELL_SCREEN_PEOPLE_LIST) {
+        const bool people = state->screen == SHELL_SCREEN_PEOPLE_LIST;
+        const char *const query = people ? state->people_search : state->team_search;
+        const size_t count = people ? state->driver_count : state->team_count;
+        (void)snprintf(out, out_size,
+                       "Search: %s | %zu results | / search | C clear | n new | a archived | "
+                       "Enter open",
+                       query[0] ? query : "(none)", count);
+        return;
+    }
     (void)snprintf(out, out_size, "Keys: %s", context_key_hint(state));
 }
 

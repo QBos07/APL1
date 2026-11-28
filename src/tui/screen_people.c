@@ -21,11 +21,11 @@ apl_status load_people(shell_state *const state, const int64_t preferred_id, apl
     const int64_t team_id = active_team_id(state);
     apl_status status = APL_OK;
     if (state->people_all_teams) {
-        status = apl_driver_service_list(state->app, state->include_archived_drivers, &drivers,
-                                         &count, error);
+        status = apl_driver_service_search(state->app, 0, state->include_archived_drivers,
+                                           state->people_search, &drivers, &count, error);
     } else if (team_id > 0) {
-        status = apl_driver_service_list_for_team(
-            state->app, team_id, state->include_archived_drivers, &drivers, &count, error);
+        status = apl_driver_service_search(state->app, team_id, state->include_archived_drivers,
+                                           state->people_search, &drivers, &count, error);
     }
     if (status != APL_OK) {
         return status;
@@ -330,6 +330,10 @@ void draw_people_list(shell_state *const state)
         return;
     }
     if (state->driver_count == 0) {
+        if (state->people_search[0]) {
+            apl_tui_frame_draw_line(body, 0, "No people match the search. Press C to clear it.");
+            return;
+        }
         const char *const scope = state->people_all_teams ? "all teams" : "this team";
         char line[160];
         (void)snprintf(line, sizeof(line),
@@ -454,6 +458,21 @@ void handle_people_list_input(shell_state *const state, const uint32_t id)
         return;
     }
     switch (id) {
+    case '/':
+        apl_tui_dialog_open_form(&state->dialog, "Search people",
+                                 "Name, short name, or membership role; ASCII case-insensitive.");
+        (void)apl_tui_dialog_add_field(&state->dialog, "Search", state->people_search, false);
+        state->dialog_context = SHELL_DIALOG_CONTEXT_SECTION_SEARCH;
+        apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
+        return;
+    case 'C':
+        state->people_search[0] = '\0';
+        if (load_people(state, 0, &error) != APL_OK) {
+            show_error_dialog(state, &error);
+        } else {
+            set_status(state, "People search cleared.");
+        }
+        return;
     case NCKEY_ESC:
         set_section(state, APL_TUI_SECTION_TEAMS);
         return;

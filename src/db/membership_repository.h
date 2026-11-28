@@ -39,6 +39,14 @@ apl_status apl_membership_repository_list_for_team(const apl_db_connection *conn
                                                    apl_membership **out_memberships,
                                                    size_t *out_count, apl_error *error);
 
+/** Search membership role and associated driver name/short name using literal
+ * ASCII-case-insensitive substrings, within the required team. */
+apl_status apl_membership_repository_search_for_team(const apl_db_connection *connection,
+                                                     int64_t team_id, bool include_ended,
+                                                     const char *search,
+                                                     apl_membership **out_memberships,
+                                                     size_t *out_count, apl_error *error);
+
 /** List every dated period for one shared driver, oldest first. */
 apl_status apl_membership_repository_list_for_driver(const apl_db_connection *connection,
                                                      int64_t driver_id,

@@ -301,6 +301,22 @@ apl_status apl_membership_service_list_for_driver(const apl_app *const app, cons
                                      "cannot list driver memberships", error);
 }
 
+apl_status apl_membership_service_search_for_team(const apl_app *const app, const int64_t team_id,
+                                                  const bool include_ended,
+                                                  const char *const search,
+                                                  apl_membership **const out_memberships,
+                                                  size_t *const out_count, apl_error *const error)
+{
+    if (app == nullptr || team_id <= 0) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "membership search arguments are invalid");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    return apl_use_case_with_context(
+        apl_membership_repository_search_for_team(&app->db, team_id, include_ended, search,
+                                                  out_memberships, out_count, error),
+        "cannot search memberships", error);
+}
+
 void apl_membership_service_free_list(apl_membership *const memberships)
 {
     apl_membership_repository_free_list(memberships);

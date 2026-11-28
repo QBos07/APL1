@@ -35,6 +35,8 @@ apl_status apl_team_service_create(const apl_app *app, const char *name, const c
  * Release the returned array with apl_team_service_free_list. */
 apl_status apl_team_service_list(const apl_app *app, bool include_archived, apl_team **out_teams,
                                  size_t *out_count, apl_error *error);
+apl_status apl_team_service_search(const apl_app *app, bool include_archived, const char *search,
+                                   apl_team **out_teams, size_t *out_count, apl_error *error);
 
 /** Fetch one team by ID. */
 apl_status apl_team_service_get(const apl_app *app, int64_t id, apl_team *out_team,

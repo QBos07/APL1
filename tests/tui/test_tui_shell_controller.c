@@ -25,6 +25,83 @@ Test(shell_controller, history_filter_counts_include_all)
     cr_assert_str_eq(history_action_filter_name(1), "team_created");
 }
 
+Test(shell_controller, section_search_composes_filters_and_restores_list_position)
+{
+    char dir[APL_TEST_DIR_MAX], path[APL_TEST_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_temp_dir(dir, sizeof(dir), &error), APL_OK);
+    (void)snprintf(path, sizeof(path), "%s/data.sqlite3", dir);
+    apl_app app = {};
+    const apl_app_config config = {.database_path = path};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
+    apl_team team = {}, second = {};
+    cr_assert_eq(apl_team_service_create(&app, "Alpha team", "", &team, &error), APL_OK);
+    cr_assert_eq(apl_team_service_create(&app, "Beta team", "", &second, &error), APL_OK);
+    apl_driver driver = {}, another = {};
+    cr_assert_eq(apl_driver_service_create(&app, "Alex", "", "", &driver, &error), APL_OK);
+    cr_assert_eq(apl_driver_service_create(&app, "Alicia", "", "", &another, &error), APL_OK);
+    apl_membership membership = {};
+    cr_assert_eq(apl_membership_service_create(&app, team.id, driver.id, "2026-01-01", "",
+                                               "Reserve", "", &membership, &error),
+                 APL_OK);
+    cr_assert_eq(apl_membership_service_create(&app, team.id, another.id, "2026-01-01", "",
+                                               "Reserve", "", &membership, &error),
+                 APL_OK);
+    shell_state state = {.app = &app,
+                         .active_team = team,
+                         .active_status = APL_ACTIVE_TEAM_ACTIVE,
+                         .section = APL_TUI_SECTION_TEAMS,
+                         .screen = SHELL_SCREEN_TEAM_LIST,
+                         .any_teams = true};
+    apl_tui_list_init(&state.list, 1);
+    apl_tui_list_init(&state.tabs, 5);
+    apl_tui_focus_init(&state.focus);
+    cr_assert_eq(refresh_teams(&state, 0, &error), APL_OK);
+    handle_list_input(&state, '/');
+    apl_tui_dialog_set_field_value(&state.dialog, 0, "ALPHA");
+    const ncinput enter = {.id = NCKEY_ENTER};
+    handle_dialog_input(&state, &enter);
+    cr_assert_eq(state.team_count, 1);
+    cr_assert_eq(state.teams[0].id, team.id);
+    open_selected_detail(&state);
+    handle_detail_input(&state, NCKEY_ESC);
+    cr_assert_str_eq(state.team_search, "ALPHA");
+    cr_assert_eq(state.team_count, 1);
+    handle_list_input(&state, 'C');
+    cr_assert_eq(state.team_count, 2);
+    state.include_archived = true;
+    handle_list_input(&state, '/');
+    apl_tui_dialog_set_field_value(&state.dialog, 0, "no match");
+    handle_dialog_input(&state, &enter);
+    cr_assert_eq(state.team_count, 0);
+    handle_list_input(&state, 'C');
+    cr_assert_eq(state.team_count, 2);
+    cr_assert(state.include_archived);
+
+    set_section(&state, APL_TUI_SECTION_PEOPLE);
+    handle_people_list_input(&state, '/');
+    apl_tui_dialog_set_field_value(&state.dialog, 0, "reserve");
+    handle_dialog_input(&state, &enter);
+    cr_assert_eq(state.driver_count, 2);
+    apl_tui_list_select(&state.list, 1);
+    const size_t offset = state.list.offset;
+    const int64_t selected = state.drivers[state.list.selected].id;
+    open_selected_person(&state);
+    handle_person_detail_input(&state, NCKEY_ESC);
+    cr_assert_str_eq(state.people_search, "reserve");
+    cr_assert_eq(state.drivers[state.list.selected].id, selected);
+    cr_assert_eq(state.list.offset, offset);
+    handle_people_list_input(&state, 'C');
+    cr_assert_eq(state.driver_count, 2);
+    cr_assert_not(state.people_all_teams);
+    cr_assert_str_empty(state.team_search);
+    apl_team_service_free_list(state.teams);
+    free_reference_lists(&state);
+    apl_app_stop(&app);
+    cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
+}
+
 Test(shell_controller, history_rows_identify_records_and_empty_states)
 {
     apl_activity_event event = {.entity_id = 42};

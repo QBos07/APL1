@@ -226,6 +226,25 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         close_shell_dialog(state);
         return;
     }
+    if (state->dialog_context == SHELL_DIALOG_CONTEXT_SECTION_SEARCH) {
+        if (result == APL_TUI_DIALOG_DISMISSED) {
+            close_shell_dialog(state);
+            return;
+        }
+        const apl_tui_dialog_field *const field = apl_tui_dialog_field_at(&state->dialog, 0);
+        const bool people = state->screen == SHELL_SCREEN_PEOPLE_LIST;
+        char *const search = people ? state->people_search : state->team_search;
+        (void)snprintf(search, APL_TUI_COMMAND_WORD_MAX, "%s", field->value);
+        close_shell_dialog(state);
+        const apl_status status =
+            people ? load_people(state, 0, &error) : refresh_teams(state, 0, &error);
+        if (status != APL_OK) {
+            show_error_dialog(state, &error);
+        } else {
+            set_status(state, "Search applied; press C to clear.");
+        }
+        return;
+    }
     if (state->dialog_context == SHELL_DIALOG_CONTEXT_HISTORY_DATES) {
         if (result == APL_TUI_DIALOG_DISMISSED) {
             close_shell_dialog(state);

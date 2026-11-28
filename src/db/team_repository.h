@@ -58,6 +58,12 @@ apl_status apl_team_repository_set_currency(const apl_db_connection *connection,
 apl_status apl_team_repository_list(const apl_db_connection *connection, bool include_archived,
                                     apl_team **out_teams, size_t *out_count, apl_error *error);
 
+/** Literal ASCII-case-insensitive substring search over team names only.
+ * Null or empty search matches all names; archived scope remains independent. */
+apl_status apl_team_repository_search(const apl_db_connection *connection, bool include_archived,
+                                      const char *search, apl_team **out_teams, size_t *out_count,
+                                      apl_error *error);
+
 /** Release a list returned by apl_team_repository_list (nullptr is a no-op). */
 void apl_team_repository_free_list(apl_team *teams);
 
