@@ -297,6 +297,84 @@ const char *history_empty_message(const shell_state *const state)
     return "No activity recorded in this scope yet.";
 }
 
+history_change_visibility history_change_classify(const apl_activity_event *const event,
+                                                  const apl_activity_change *const change)
+{
+    if (event == nullptr || change == nullptr ||
+        memchr(event->entity_type, '\0', sizeof(event->entity_type)) == nullptr ||
+        memchr(change->field, '\0', sizeof(change->field)) == nullptr) {
+        return HISTORY_CHANGE_UNSUPPORTED;
+    }
+    if (strcmp(change->field, "notes") == 0 || strcmp(change->field, "description") == 0) {
+        return HISTORY_CHANGE_REDACTED;
+    }
+    const apl_record_kind kind = apl_record_kind_from_code(event->entity_type);
+    if (kind == APL_RECORD_TEAM &&
+        (strcmp(change->field, "name") == 0 || strcmp(change->field, "currency") == 0 ||
+         strcmp(change->field, "archived") == 0)) {
+        return HISTORY_CHANGE_DISPLAY;
+    }
+    if (kind == APL_RECORD_LEDGER_ENTRY &&
+        (strcmp(change->field, "kind") == 0 || strcmp(change->field, "amount") == 0 ||
+         strcmp(change->field, "date") == 0 || strcmp(change->field, "category") == 0 ||
+         strcmp(change->field, "reversed_entry") == 0 ||
+         strcmp(change->field, "replacement_entry") == 0)) {
+        return HISTORY_CHANGE_DISPLAY;
+    }
+    return HISTORY_CHANGE_UNSUPPORTED;
+}
+
+static void safe_history_value(char *const out, const size_t size, const char *const value,
+                               const bool missing)
+{
+    if (missing) {
+        (void)snprintf(out, size, "(not recorded)");
+        return;
+    }
+    size_t index = 0;
+    while (index + 1 < size && value[index] != '\0') {
+        const unsigned char c = (unsigned char)value[index];
+        out[index] = (c < 32 || c == 127) ? '?' : value[index];
+        ++index;
+    }
+    out[index] = '\0';
+    if (index == 0) {
+        (void)snprintf(out, size, "(empty)");
+    }
+}
+
+void format_history_change(const apl_activity_event *const event,
+                           const apl_activity_change *const change, char *const out,
+                           const size_t out_size)
+{
+    if (out == nullptr || out_size == 0) {
+        return;
+    }
+    const history_change_visibility visibility = history_change_classify(event, change);
+    if (visibility != HISTORY_CHANGE_DISPLAY) {
+        (void)snprintf(out, out_size, "%s",
+                       visibility == HISTORY_CHANGE_REDACTED
+                           ? "Sensitive field: (redacted)"
+                           : "Unsupported field: (not displayed)");
+        return;
+    }
+    if ((!change->old_missing &&
+         memchr(change->old_value, '\0', sizeof(change->old_value)) == nullptr) ||
+        (!change->new_missing &&
+         memchr(change->new_value, '\0', sizeof(change->new_value)) == nullptr)) {
+        (void)snprintf(out, out_size, "%s: (invalid snapshot)", change->field);
+        return;
+    }
+    char before[APL_ACTIVITY_VALUE_MAX], after[APL_ACTIVITY_VALUE_MAX];
+    safe_history_value(before, sizeof(before), change->old_value, change->old_missing);
+    safe_history_value(after, sizeof(after), change->new_value, change->new_missing);
+    const bool unchanged =
+        change->old_missing == change->new_missing &&
+        (change->old_missing || strcmp(change->old_value, change->new_value) == 0);
+    (void)snprintf(out, out_size, "%s%s\n  Before: %s\n  After: %s", change->field,
+                   unchanged ? " (unchanged)" : "", before, after);
+}
+
 void draw_history_list(shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
@@ -678,15 +756,21 @@ void handle_history_input(shell_state *const state, const uint32_t id)
             return;
         }
         char message[APL_TUI_DIALOG_MESSAGE_MAX];
-        int used = snprintf(
-            message, sizeof(message), "%s\nAction: %s\nRecord: %s #%lld\nWhen: %s\n", event.summary,
-            event.action, event.entity_type, (long long)event.entity_id, event.occurred_at);
+        int used = snprintf(message, sizeof(message),
+                            "%s\nAction: %s\nRecord: %s #%lld\nWhen: %s\n"
+                            "Esc returns to history; o opens the record.\n",
+                            event.summary, event.action, event.entity_type,
+                            (long long)event.entity_id, event.occurred_at);
+        if (change_count == 0 && used > 0 && (size_t)used < sizeof(message)) {
+            used += snprintf(message + (size_t)used, sizeof(message) - (size_t)used,
+                             "\nNo field snapshots recorded.");
+        }
         for (size_t index = 0; index < change_count && used > 0 && (size_t)used < sizeof(message);
              ++index) {
-            used += snprintf(message + (size_t)used, sizeof(message) - (size_t)used,
-                             "\n%s: %s -> %s", changes[index].field,
-                             changes[index].old_missing ? "(absent)" : changes[index].old_value,
-                             changes[index].new_missing ? "(absent)" : changes[index].new_value);
+            char rendered[2 * APL_ACTIVITY_VALUE_MAX + 128];
+            format_history_change(&event, &changes[index], rendered, sizeof(rendered));
+            used += snprintf(message + (size_t)used, sizeof(message) - (size_t)used, "\n%s\n",
+                             rendered);
         }
         apl_activity_service_free_changes(changes);
         apl_tui_dialog_open_error(&state->dialog, "Activity detail", message);

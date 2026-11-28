@@ -284,7 +284,7 @@ Goal: let the user organize events and record, correct, and review driver outcom
 Goal: make stored information quick to retrieve and make the command line a complete alternative to operating the windows directly. Every user-visible action offered by a window/menu—including navigation, list/detail, search/filter, create/edit/archive, correction, linking, and reports where applicable—must have a command equivalent. A command missing required values opens the same prefilled dialog; a complete command uses the same use case as the window action.
 
 - [x] **8.1 Add a global history/activity list.** Filter by team, record type, and date; open the affected record. [Work item](work-items/phase-8/8.1-global-history-activity-list.md)
-- [ ] **8.2 Add before/after details for audited edits.** Begin with team and money records and expand only when feature-specific audit needs are clear. [Work item](work-items/phase-8/8.2-audited-edit-details.md)
+- [x] **8.2 Add before/after details for audited edits.** Begin with team and money records and expand only when feature-specific audit needs are clear. [Work item](work-items/phase-8/8.2-audited-edit-details.md)
 - [ ] **8.3 Add section-level text search for teams and people.** Preserve filters on return from detail. [Work item](work-items/phase-8/8.3-team-people-search.md)
 - [ ] **8.4 Add money filters and search.** Support date/period, category, type, and description. [Work item](work-items/phase-8/8.4-money-filters-search.md)
 - [ ] **8.5 Add development/parts/event filters.** Add per-section fields incrementally rather than building a universal query language. [Work item](work-items/phase-8/8.5-development-parts-event-filters.md)

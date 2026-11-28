@@ -173,6 +173,13 @@ static void begin_replace_review(shell_state *const state)
 void handle_dialog_input(shell_state *const state, const ncinput *const input)
 {
     const uint32_t id = input->id;
+    if ((id == 'o' || id == 'O') && state->screen == SHELL_SCREEN_HISTORY_LIST &&
+        state->dialog_context == SHELL_DIALOG_CONTEXT_ACTIVITY_DETAIL &&
+        strcmp(state->dialog.title, "Activity detail") == 0) {
+        close_shell_dialog(state);
+        handle_history_input(state, 'o');
+        return;
+    }
     if (id == NCKEY_LEFT || id == NCKEY_UP) {
         apl_tui_dialog_move_focus(&state->dialog, -1);
         return;

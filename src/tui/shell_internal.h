@@ -332,6 +332,15 @@ void handle_dialog_input(shell_state *state, const ncinput *input);
 void set_section(shell_state *state, apl_tui_section section);
 void format_history_identity(const apl_activity_event *event, char *out, size_t out_size);
 const char *history_empty_message(const shell_state *state);
+typedef enum history_change_visibility {
+    HISTORY_CHANGE_DISPLAY,
+    HISTORY_CHANGE_REDACTED,
+    HISTORY_CHANGE_UNSUPPORTED,
+} history_change_visibility;
+history_change_visibility history_change_classify(const apl_activity_event *event,
+                                                  const apl_activity_change *change);
+void format_history_change(const apl_activity_event *event, const apl_activity_change *change,
+                           char *out, size_t out_size);
 apl_status open_history_record(shell_state *state, const apl_activity_event *event,
                                apl_error *error);
 void switch_section(shell_state *state, bool forward);

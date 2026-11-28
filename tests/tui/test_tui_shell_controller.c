@@ -50,6 +50,113 @@ Test(shell_controller, history_rows_identify_records_and_empty_states)
                      "No activity matches these filters. Clear filters to see more.");
 }
 
+Test(shell_controller, history_change_display_is_allowlisted_and_handles_missing_values)
+{
+    apl_activity_event event = {};
+    apl_activity_change change = {.old_missing = true};
+    (void)snprintf(event.entity_type, sizeof(event.entity_type), "team");
+    (void)snprintf(change.field, sizeof(change.field), "name");
+    (void)snprintf(change.new_value, sizeof(change.new_value), "New\nName");
+    char out[2048];
+    format_history_change(&event, &change, out, sizeof(out));
+    cr_assert_not_null(strstr(out, "Before: (not recorded)"));
+    cr_assert_not_null(strstr(out, "After: New?Name"));
+    change.old_missing = false;
+    (void)snprintf(change.old_value, sizeof(change.old_value), "%s", change.new_value);
+    format_history_change(&event, &change, out, sizeof(out));
+    cr_assert_not_null(strstr(out, "(unchanged)"));
+    (void)snprintf(change.field, sizeof(change.field), "notes");
+    (void)snprintf(change.new_value, sizeof(change.new_value), "secret");
+    format_history_change(&event, &change, out, sizeof(out));
+    cr_assert_not_null(strstr(out, "(redacted)"));
+    cr_assert_null(strstr(out, "secret"));
+    (void)snprintf(change.field, sizeof(change.field), "unknown");
+    format_history_change(&event, &change, out, sizeof(out));
+    cr_assert_not_null(strstr(out, "(not displayed)"));
+    cr_assert_null(strstr(out, "secret"));
+    (void)snprintf(event.entity_type, sizeof(event.entity_type), "ledger_entry");
+    (void)snprintf(change.field, sizeof(change.field), "amount");
+    (void)snprintf(change.old_value, sizeof(change.old_value), "10.00 EUR");
+    (void)snprintf(change.new_value, sizeof(change.new_value), "reversed");
+    format_history_change(&event, &change, out, sizeof(out));
+    cr_assert_not_null(strstr(out, "Before: 10.00 EUR"));
+    cr_assert_not_null(strstr(out, "After: reversed"));
+    memset(change.new_value, 'x', sizeof(change.new_value));
+    format_history_change(&event, &change, out, sizeof(out));
+    cr_assert_not_null(strstr(out, "(invalid snapshot)"));
+    memset(change.field, 'x', sizeof(change.field));
+    format_history_change(&event, &change, out, sizeof(out));
+    cr_assert_not_null(strstr(out, "(not displayed)"));
+}
+
+Test(shell_controller, persisted_audit_details_show_snapshots_and_open_target)
+{
+    char dir[APL_TEST_DIR_MAX], path[APL_TEST_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_temp_dir(dir, sizeof(dir), &error), APL_OK);
+    (void)snprintf(path, sizeof(path), "%s/data.sqlite3", dir);
+    apl_app app = {};
+    const apl_app_config config = {.database_path = path};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
+    apl_team team = {};
+    cr_assert_eq(apl_team_service_create(&app, "Before", "private", &team, &error), APL_OK);
+    cr_assert_eq(apl_team_service_update(&app, team.id, "After", "secret", &team, &error), APL_OK);
+    cr_assert_eq(apl_team_service_set_currency(&app, team.id, "EUR", &team, &error), APL_OK);
+    apl_ledger_entry entry = {}, reversal = {}, replacement = {};
+    cr_assert_eq(apl_ledger_service_post_income(&app, team.id, "10.00", "2026-01-01", "sales",
+                                                "private description", &entry, &error),
+                 APL_OK);
+    cr_assert_eq(apl_ledger_service_correct(&app, team.id, entry.id, "12.00", "2026-01-02", "sales",
+                                            "secret description", &reversal, &replacement, &error),
+                 APL_OK);
+    shell_state state = {.app = &app,
+                         .active_team = team,
+                         .active_status = APL_ACTIVE_TEAM_ACTIVE,
+                         .section = APL_TUI_SECTION_HISTORY,
+                         .screen = SHELL_SCREEN_HISTORY_LIST};
+    apl_tui_list_init(&state.list, 5);
+    apl_tui_list_init(&state.tabs, 5);
+    apl_tui_focus_init(&state.focus);
+    cr_assert_eq(load_history(&state, &error), APL_OK);
+    size_t team_index = SIZE_MAX, correction_index = SIZE_MAX;
+    for (size_t index = 0; index < state.event_count; ++index) {
+        if (strcmp(state.events[index].action, "team_renamed") == 0)
+            team_index = index;
+        if (strcmp(state.events[index].action, "ledger_corrected") == 0)
+            correction_index = index;
+    }
+    cr_assert_neq(team_index, SIZE_MAX);
+    cr_assert_neq(correction_index, SIZE_MAX);
+    apl_tui_list_select(&state.list, team_index);
+    handle_history_input(&state, NCKEY_ENTER);
+    cr_assert_not_null(strstr(state.dialog.message, "Before: Before"));
+    cr_assert_not_null(strstr(state.dialog.message, "After: After"));
+    cr_assert_not_null(strstr(state.dialog.message, "(redacted)"));
+    cr_assert_null(strstr(state.dialog.message, "secret"));
+    const ncinput open = {.id = 'o'};
+    handle_dialog_input(&state, &open);
+    cr_assert_eq(state.screen, SHELL_SCREEN_TEAM_DETAIL);
+    handle_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    for (size_t index = 0; index < state.event_count; ++index) {
+        if (strcmp(state.events[index].action, "ledger_corrected") == 0)
+            correction_index = index;
+    }
+    apl_tui_list_select(&state.list, correction_index);
+    handle_history_input(&state, NCKEY_ENTER);
+    cr_assert_not_null(strstr(state.dialog.message, "Before:"));
+    cr_assert_not_null(strstr(state.dialog.message, "After:"));
+    cr_assert_not_null(strstr(state.dialog.message, "(redacted)"));
+    cr_assert_null(strstr(state.dialog.message, "secret description"));
+    const ncinput dismiss = {.id = NCKEY_ESC};
+    handle_dialog_input(&state, &dismiss);
+    apl_team_service_free_list(state.teams);
+    free_reference_lists(&state);
+    apl_app_stop(&app);
+    cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
+}
+
 Test(shell_controller, history_team_navigation_restores_filters_and_selection)
 {
     char dir[APL_TEST_DIR_MAX];
