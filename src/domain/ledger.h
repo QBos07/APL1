@@ -88,6 +88,8 @@ typedef struct apl_ledger_filter {
     char from_date[APL_REFERENCE_DATE_MAX];
     char to_date[APL_REFERENCE_DATE_MAX];
     char category_key[APL_LEDGER_CATEGORY_MAX];
+    /** Literal ASCII-case-insensitive substring of description; empty means all. */
+    char description_search[APL_LEDGER_DESCRIPTION_MAX];
 } apl_ledger_filter;
 
 /** Read filters for budget plans. Empty text/zero fields are unfiltered. */

@@ -706,6 +706,42 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         return;
     }
 
+    if (state->dialog_context == SHELL_DIALOG_CONTEXT_MONEY_SEARCH) {
+        if (result == APL_TUI_DIALOG_DISMISSED) {
+            close_shell_dialog(state);
+            return;
+        }
+        const apl_tui_dialog_field *const description = apl_tui_dialog_field_at(&state->dialog, 0);
+        const apl_tui_dialog_field *const from = apl_tui_dialog_field_at(&state->dialog, 1);
+        const apl_tui_dialog_field *const to = apl_tui_dialog_field_at(&state->dialog, 2);
+        char start[APL_REFERENCE_DATE_MAX] = "";
+        char end[APL_REFERENCE_DATE_MAX] = "";
+        if (apl_reference_date_normalize(from->value, "From", start, sizeof(start), &error) !=
+            APL_OK) {
+            apl_tui_dialog_set_field_error(&state->dialog, 1, apl_error_message(&error));
+            return;
+        }
+        if (apl_reference_date_normalize(to->value, "To", end, sizeof(end), &error) != APL_OK ||
+            apl_reference_date_range_validate(start, end, "Money", &error) != APL_OK) {
+            apl_tui_dialog_set_field_error(&state->dialog, 2, apl_error_message(&error));
+            return;
+        }
+        (void)snprintf(state->money_description_search, sizeof(state->money_description_search),
+                       "%s", description->value);
+        (void)snprintf(state->money_from_date, sizeof(state->money_from_date), "%s", start);
+        (void)snprintf(state->money_to_date, sizeof(state->money_to_date), "%s", end);
+        if (start[0] || end[0]) {
+            state->money_date_preset = 0;
+        }
+        close_shell_dialog(state);
+        if (load_ledger(state, 0, &error) != APL_OK) {
+            show_error_dialog(state, &error);
+        } else {
+            set_status(state, "Money search and dates applied.");
+        }
+        return;
+    }
+
     if (state->dialog_context == SHELL_DIALOG_CONTEXT_MONEY_FILTER) {
         if (result == APL_TUI_DIALOG_DISMISSED) {
             close_shell_dialog(state);

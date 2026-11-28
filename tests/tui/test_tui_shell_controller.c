@@ -102,6 +102,65 @@ Test(shell_controller, section_search_composes_filters_and_restores_list_positio
     cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
 }
 
+Test(shell_controller, money_search_composes_and_restores_detail_position)
+{
+    char dir[APL_TEST_DIR_MAX], path[APL_TEST_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_temp_dir(dir, sizeof(dir), &error), APL_OK);
+    (void)snprintf(path, sizeof(path), "%s/data.sqlite3", dir);
+    apl_app app = {};
+    const apl_app_config config = {.database_path = path};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
+    apl_team team = {};
+    cr_assert_eq(apl_team_service_create(&app, "Team", "", &team, &error), APL_OK);
+    cr_assert_eq(apl_team_service_set_currency(&app, team.id, "EUR", &team, &error), APL_OK);
+    apl_ledger_entry first = {}, second = {};
+    cr_assert_eq(apl_ledger_service_post_income(&app, team.id, "10", "2026-01-01", "Prize",
+                                                "Race bonus", &first, &error),
+                 APL_OK);
+    cr_assert_eq(apl_ledger_service_post_income(&app, team.id, "20", "2026-01-02", "Prize",
+                                                "Other bonus", &second, &error),
+                 APL_OK);
+    shell_state state = {.app = &app,
+                         .active_team = team,
+                         .active_status = APL_ACTIVE_TEAM_ACTIVE,
+                         .section = APL_TUI_SECTION_MONEY,
+                         .screen = SHELL_SCREEN_MONEY_LIST,
+                         .money_kind_filter = 2};
+    (void)snprintf(state.money_category_filter, sizeof(state.money_category_filter), "prize");
+    apl_tui_list_init(&state.list, 1);
+    apl_tui_focus_init(&state.focus);
+    cr_assert_eq(load_ledger(&state, 0, &error), APL_OK);
+    cr_assert_eq(state.entry_count, 2);
+    handle_money_list_input(&state, '/');
+    apl_tui_dialog_set_field_value(&state.dialog, 0, "BONUS");
+    apl_tui_dialog_set_field_value(&state.dialog, 1, "2026-01-02");
+    apl_tui_dialog_set_field_value(&state.dialog, 2, "2026-01-01");
+    const ncinput enter = {.id = NCKEY_ENTER};
+    handle_dialog_input(&state, &enter);
+    cr_assert(apl_tui_dialog_active(&state.dialog));
+    cr_assert(state.dialog.fields[2].invalid);
+    apl_tui_dialog_set_field_value(&state.dialog, 2, "2026-01-02");
+    handle_dialog_input(&state, &enter);
+    cr_assert_eq(state.entry_count, 1);
+    cr_assert_eq(state.entries[0].id, second.id);
+    open_selected_money_entry(&state);
+    handle_money_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_MONEY_LIST);
+    cr_assert_eq(state.entries[state.list.selected].id, second.id);
+    cr_assert_str_eq(state.money_description_search, "BONUS");
+    cr_assert_str_eq(state.money_from_date, "2026-01-02");
+    apl_ledger_totals totals = {};
+    cr_assert_eq(apl_ledger_service_totals(&app, team.id, "", "", "", &totals, &error), APL_OK);
+    cr_assert_eq(totals.balance.minor_units, 3000);
+    handle_money_list_input(&state, 'C');
+    cr_assert_eq(state.entry_count, 2);
+    free_reference_lists(&state);
+    apl_app_stop(&app);
+    cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
+}
+
 Test(shell_controller, history_rows_identify_records_and_empty_states)
 {
     apl_activity_event event = {.entity_id = 42};

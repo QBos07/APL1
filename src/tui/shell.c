@@ -422,7 +422,7 @@ static const char *context_key_hint(const shell_state *const state)
                    "Esc ledger";
         }
         return "i income | x expense | o opening | u currency | b budgets | d dates | g kind | "
-               "F category | c clear";
+               "F category | / search/dates | c clear";
     }
     if (state->section != APL_TUI_SECTION_TEAMS) {
         return ", . views | : commands | m menu | q quit";

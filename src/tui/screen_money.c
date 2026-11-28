@@ -75,9 +75,17 @@ apl_status load_ledger(shell_state *const state, const int64_t preferred_id, apl
     if (team_id > 0) {
         apl_ledger_filter filter = {.team_id = team_id,
                                     .kind = money_filter_kind(state->money_kind_filter)};
-        money_date_from(state->money_date_preset, filter.from_date, sizeof(filter.from_date));
+        if (state->money_from_date[0] || state->money_to_date[0]) {
+            (void)snprintf(filter.from_date, sizeof(filter.from_date), "%s",
+                           state->money_from_date);
+            (void)snprintf(filter.to_date, sizeof(filter.to_date), "%s", state->money_to_date);
+        } else {
+            money_date_from(state->money_date_preset, filter.from_date, sizeof(filter.from_date));
+        }
         (void)snprintf(filter.category_key, sizeof(filter.category_key), "%s",
                        state->money_category_filter);
+        (void)snprintf(filter.description_search, sizeof(filter.description_search), "%s",
+                       state->money_description_search);
         status = apl_ledger_service_list(state->app, &filter, &entries, &count, error);
     }
     if (status != APL_OK) {
@@ -601,8 +609,14 @@ void build_money_filter_bar(const shell_state *const state, char *const out, con
     out[0] = '\0';
     unsigned cursor = 0;
     char label[160];
-    (void)snprintf(label, sizeof(label), "Date:%s",
-                   money_date_filter_name(state->money_date_preset));
+    if (state->money_from_date[0] || state->money_to_date[0]) {
+        (void)snprintf(label, sizeof(label), "Date:%s..%s",
+                       state->money_from_date[0] ? state->money_from_date : "*",
+                       state->money_to_date[0] ? state->money_to_date : "*");
+    } else {
+        (void)snprintf(label, sizeof(label), "Date:%s",
+                       money_date_filter_name(state->money_date_preset));
+    }
     append_filter_button(out, out_size, &cursor, starts, ends, 0, label);
     (void)snprintf(label, sizeof(label), "Kind:%s",
                    money_filter_kind_name(state->money_kind_filter));
@@ -664,6 +678,11 @@ void draw_money_list(shell_state *const state)
     apl_tui_theme_apply(&state->theme, body, APL_TUI_ROLE_BODY);
     apl_tui_frame_draw_line(body, 1, filters);
     apl_tui_theme_reset(body);
+    char search_line[APL_TUI_DIALOG_FIELD_VALUE_MAX + 48];
+    (void)snprintf(search_line, sizeof(search_line), "Description: %s   (%zu results)",
+                   state->money_description_search[0] ? state->money_description_search : "all",
+                   state->entry_count);
+    apl_tui_frame_draw_line(body, 2, search_line);
 
     if (state->active_team.currency[0] == '\0') {
         apl_tui_frame_draw_line(body, 3,
@@ -678,11 +697,14 @@ void draw_money_list(shell_state *const state)
     }
 
     char header_line[256];
-    (void)snprintf(header_line, sizeof(header_line), "  %-7s %-10.10s %-15.15s %18s %-16.16s %s",
-                   "ID", "Date", "Kind", "Amount", "Category", "Description");
-    apl_tui_theme_apply(&state->theme, body, APL_TUI_ROLE_MUTED);
-    apl_tui_frame_draw_line(body, 2, header_line);
-    apl_tui_theme_reset(body);
+    if (!state->money_description_search[0]) {
+        (void)snprintf(header_line, sizeof(header_line),
+                       "  %-7s %-10.10s %-15.15s %18s %-16.16s %s", "ID", "Date", "Kind", "Amount",
+                       "Category", "Description");
+        apl_tui_theme_apply(&state->theme, body, APL_TUI_ROLE_MUTED);
+        apl_tui_frame_draw_line(body, 2, header_line);
+        apl_tui_theme_reset(body);
+    }
 
     const unsigned rows = apl_tui_frame_layout(&state->frame)->body.rows;
     const size_t visible = apl_tui_list_visible_count(&state->list);
@@ -1011,6 +1033,8 @@ void handle_money_list_input(shell_state *const state, const uint32_t id)
         return;
     case 'd':
     case 'D':
+        state->money_from_date[0] = '\0';
+        state->money_to_date[0] = '\0';
         money_cycle_date_filter(&state->money_date_preset);
         if (load_ledger(state, 0, &error) != APL_OK) {
             show_error_dialog(state, &error);
@@ -1030,11 +1054,27 @@ void handle_money_list_input(shell_state *const state, const uint32_t id)
     case 'F':
         open_money_filter_dialog(state);
         return;
+    case '/':
+        apl_tui_dialog_open_form(
+            &state->dialog, "Money search and dates",
+            "Description substring (ASCII case-insensitive); dates inclusive.");
+        (void)apl_tui_dialog_add_field(&state->dialog, "Description",
+                                       state->money_description_search, false);
+        (void)apl_tui_dialog_add_field(&state->dialog, "From (YYYY-MM-DD)", state->money_from_date,
+                                       false);
+        (void)apl_tui_dialog_add_field(&state->dialog, "To (YYYY-MM-DD)", state->money_to_date,
+                                       false);
+        state->dialog_context = SHELL_DIALOG_CONTEXT_MONEY_SEARCH;
+        apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
+        return;
     case 'c':
     case 'C':
         state->money_date_preset = 0;
         state->money_kind_filter = 0;
         state->money_category_filter[0] = '\0';
+        state->money_description_search[0] = '\0';
+        state->money_from_date[0] = '\0';
+        state->money_to_date[0] = '\0';
         if (load_ledger(state, 0, &error) != APL_OK) {
             show_error_dialog(state, &error);
         } else {

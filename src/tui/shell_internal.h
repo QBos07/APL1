@@ -113,6 +113,7 @@ typedef enum shell_dialog_context {
     SHELL_DIALOG_CONTEXT_MONEY_CORRECT,
     SHELL_DIALOG_CONTEXT_MONEY_CORRECT_REVIEW,
     SHELL_DIALOG_CONTEXT_MONEY_FILTER,
+    SHELL_DIALOG_CONTEXT_MONEY_SEARCH,
     SHELL_DIALOG_CONTEXT_BUDGET_FORM,
     SHELL_DIALOG_CONTEXT_BUDGET_REVIEW,
     SHELL_DIALOG_CONTEXT_PROJECT_CREATE,
@@ -248,6 +249,9 @@ typedef struct shell_state {
     apl_ledger_kind pending_ledger_kind;
     int64_t pending_season_id;
     char money_category_filter[APL_LEDGER_CATEGORY_MAX];
+    char money_description_search[APL_TUI_DIALOG_FIELD_VALUE_MAX];
+    char money_from_date[APL_REFERENCE_DATE_MAX];
+    char money_to_date[APL_REFERENCE_DATE_MAX];
     char budget_category_filter[APL_LEDGER_CATEGORY_MAX];
     char pending_amount[64];
     char pending_date[APL_REFERENCE_DATE_MAX];

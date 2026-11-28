@@ -224,6 +224,7 @@ apl_status apl_ledger_repository_list(const apl_db_connection *const connection,
                                              "AND (?4 = '' OR e.category_key = ?4) "
                                              "AND (?5 = '' OR e.kind = ?5) "
                                              "AND (?6 = 0 OR e.project_id = ?6) "
+                                             "AND instr(lower(e.description), lower(?7)) > 0 "
                                              "ORDER BY e.entry_date DESC, e.id DESC;",
                                 &statement, error);
     if (status != APL_OK) {
@@ -246,6 +247,10 @@ apl_status apl_ledger_repository_list(const apl_db_connection *const connection,
     }
     if (bind_status == SQLITE_OK) {
         bind_status = sqlite3_bind_int64(statement, 6, filter->project_id);
+    }
+    if (bind_status == SQLITE_OK) {
+        bind_status =
+            sqlite3_bind_text(statement, 7, filter->description_search, -1, SQLITE_TRANSIENT);
     }
     if (bind_status != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot bind ledger filters: %s",

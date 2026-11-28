@@ -58,6 +58,8 @@ Test(ledger_repository, migration_seeds_nothing_and_filters_are_team_scoped)
     apl_ledger_entry first = make_entry(&red, APL_LEDGER_KIND_EXPENSE, -500, "2026-01-02", "Tyres");
     apl_ledger_entry second = make_entry(&red, APL_LEDGER_KIND_INCOME, 1000, "2026-01-03", "Prize");
     apl_ledger_entry other = make_entry(&blue, APL_LEDGER_KIND_INCOME, 900, "2026-01-03", "Prize");
+    (void)snprintf(second.description, sizeof(second.description), "Podium bonus");
+    (void)snprintf(other.description, sizeof(other.description), "Podium bonus");
     apl_ledger_entry stored = {};
     cr_assert_eq(apl_ledger_repository_create(&db.connection, &first, &stored, &err), APL_OK);
     cr_assert_gt(stored.id, 0);
@@ -75,6 +77,23 @@ Test(ledger_repository, migration_seeds_nothing_and_filters_are_team_scoped)
     cr_assert_str_eq(entries[0].category, "Prize"); /* newest date first */
     cr_assert_str_eq(entries[1].category, "Tyres");
     apl_ledger_repository_free_list(entries);
+
+    filter = (apl_ledger_filter){.team_id = red.id, .kind = APL_LEDGER_KIND_INCOME};
+    (void)snprintf(filter.from_date, sizeof(filter.from_date), "2026-01-03");
+    (void)snprintf(filter.to_date, sizeof(filter.to_date), "2026-01-03");
+    (void)snprintf(filter.category_key, sizeof(filter.category_key), "prize");
+    (void)snprintf(filter.description_search, sizeof(filter.description_search), "BONUS");
+    cr_assert_eq(apl_ledger_repository_list(&db.connection, &filter, &entries, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_eq(entries[0].team_id, red.id);
+    apl_ledger_repository_free_list(entries);
+    (void)snprintf(filter.description_search, sizeof(filter.description_search), "%%");
+    cr_assert_eq(apl_ledger_repository_list(&db.connection, &filter, &entries, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 0);
+    apl_ledger_repository_free_list(entries);
+    filter = (apl_ledger_filter){.team_id = red.id};
 
     (void)snprintf(filter.category_key, sizeof(filter.category_key), "tyres");
     cr_assert_eq(apl_ledger_repository_list(&db.connection, &filter, &entries, &count, &err),

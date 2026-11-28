@@ -286,7 +286,7 @@ Goal: make stored information quick to retrieve and make the command line a comp
 - [x] **8.1 Add a global history/activity list.** Filter by team, record type, and date; open the affected record. [Work item](work-items/phase-8/8.1-global-history-activity-list.md)
 - [x] **8.2 Add before/after details for audited edits.** Begin with team and money records and expand only when feature-specific audit needs are clear. [Work item](work-items/phase-8/8.2-audited-edit-details.md)
 - [x] **8.3 Add section-level text search for teams and people.** Preserve filters on return from detail. [Work item](work-items/phase-8/8.3-team-people-search.md)
-- [ ] **8.4 Add money filters and search.** Support date/period, category, type, and description. [Work item](work-items/phase-8/8.4-money-filters-search.md)
+- [x] **8.4 Add money filters and search.** Support date/period, category, type, and description. [Work item](work-items/phase-8/8.4-money-filters-search.md)
 - [ ] **8.5 Add development/parts/event filters.** Add per-section fields incrementally rather than building a universal query language. [Work item](work-items/phase-8/8.5-development-parts-event-filters.md)
 - [ ] **8.6 Inventory every window action and define the command-parity matrix.** Include existing Teams/People/reference commands and all Phase 4–7 windows; identify every missing or partial route before implementing the gaps. [Work item](work-items/phase-8/8.6-window-command-parity-inventory.md)
 - [ ] **8.7 Complete team, people, and reference commands.** Close Phase 2/3 gaps for every action available from those windows, including list/show/create/edit/archive and membership/season/car actions where supported. [Work item](work-items/phase-8/8.7-team-people-reference-commands.md)
