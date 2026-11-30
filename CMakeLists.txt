@@ -159,6 +159,7 @@ if(BUILD_TESTING)
         tests/tui/test_tui_events.c
         tests/tui/test_tui_dialog.c
         tests/tui/test_tui_focus.c
+        tests/tui/test_tui_input.c
         tests/tui/test_tui_frame.c
         tests/tui/test_tui_lifecycle.c
         tests/tui/test_tui_layout.c
@@ -273,6 +274,7 @@ add_library(apl_tui STATIC
     src/tui/command_line.c
     src/tui/dialog.c
     src/tui/focus.c
+    src/tui/input.c
     src/tui/frame.c
     src/tui/layout.c
     src/tui/lifecycle.c

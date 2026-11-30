@@ -5,9 +5,17 @@ run's **Artifacts** section and extract it. Run `apl1.exe` in an interactive
 terminal on Windows 10/11 (x64); Windows Terminal is recommended. No MSYS2,
 MinGW, SQLite installation, or Visual C++ redistributable is required.
 
+Mintty must run native Windows programs through ConPTY (for example, launch
+`mintty --pcon on` on versions supporting this option). Legacy MSYS/Cygwin pipe
+terminals are not supported by the native Notcurses backend; use Windows
+Terminal if ConPTY is unavailable.
+
 Third-party libraries and the compiler support runtime are statically linked.
 Only Windows system DLLs and the OS-provided Universal C Runtime are allowed;
-CI checks the PE import table and runs a startup check on a Windows runner.
+CI checks the PE import table, runs headless startup checks, and exercises
+the initial menu bar, translated shifted punctuation, single-key quit, and the
+mouse Quit button inside ConPTY on a Windows runner. The interactive test also
+checks that echo is disabled, the process exits, and console state is restored.
 The build uses Notcurses Core without multimedia support.
 
 The default database is `%LOCALAPPDATA%/apl1/apl1.sqlite3`. `XDG_DATA_HOME`,

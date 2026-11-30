@@ -21,6 +21,15 @@ struct notcurses; /* Notcurses Core context; only src/tui sources need the type.
 /** Owns the Notcurses context. Zero-initialize before apl_tui_start. */
 typedef struct apl_tui {
     struct notcurses *notcurses;
+#ifdef _WIN32
+    unsigned long input_mode;
+    unsigned long output_mode;
+    unsigned int input_code_page;
+    unsigned int output_code_page;
+    int input_text_mode;
+    int output_text_mode;
+    bool console_saved;
+#endif
 } apl_tui;
 
 /** Initialize Notcurses Core for the current terminal.

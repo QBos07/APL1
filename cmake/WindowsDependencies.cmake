@@ -5,7 +5,7 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION OFF)
 
 set(APL1_WINDOWS_DEPS "" CACHE PATH "Extracted MSYS2 clang64 dependency prefix")
 if(NOT EXISTS "${APL1_WINDOWS_DEPS}/include/unigbrk.h")
-    message(FATAL_ERROR "Set APL1_WINDOWS_DEPS using scripts/build-windows.sh")
+    message(FATAL_ERROR "Set APL1_WINDOWS_DEPS using scripts/build-windows.py")
 endif()
 
 # Build Core ourselves: MSYS2's static Notcurses archive still imports ncurses
@@ -19,6 +19,24 @@ FetchContent_Declare(apl_notcurses_source
 )
 FetchContent_MakeAvailable(apl_notcurses_source)
 set(nc_source "${apl_notcurses_source_SOURCE_DIR}")
+# Upstream skips cbreak_mode() on Windows, so its deferred echo/canonical
+# setup never runs. Query replies then get echoed back as terminal commands.
+file(READ "${nc_source}/src/lib/windows.c" windows_console)
+string(REPLACE "inmode &= ~ENABLE_INSERT_MODE;"
+    "inmode &= ~(ENABLE_INSERT_MODE | ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT | ENABLE_QUICK_EDIT_MODE);"
+    windows_console "${windows_console}")
+string(REPLACE "| ENABLE_QUICK_EDIT_MODE | ENABLE_EXTENDED_FLAGS"
+    "| ENABLE_EXTENDED_FLAGS" windows_console "${windows_console}")
+# clear_and_home() relies on the clear capability also homing the cursor.
+string(REPLACE "\"\\x1b[2J\"" "\"\\x1b[H\\x1b[2J\""
+    windows_console "${windows_console}")
+file(WRITE "${nc_source}/src/lib/windows.c" "${windows_console}")
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/patch-windows-notcurses.py" "${nc_source}"
+    COMMAND_ERROR_IS_FATAL ANY
+)
 # Same dummy termios definition used by MSYS2's Notcurses package.
 file(READ "${nc_source}/src/compat/compat.h" compat)
 if(NOT compat MATCHES "struct termios")

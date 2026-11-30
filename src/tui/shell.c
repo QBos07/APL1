@@ -24,6 +24,7 @@
 #include "tui/dialog.h"
 #include "tui/focus.h"
 #include "tui/frame.h"
+#include "tui/input.h"
 #include "tui/list.h"
 #include "tui/menu.h"
 #include "tui/navigation.h"
@@ -2668,7 +2669,9 @@ apl_status apl_tui_shell_run(const apl_tui *const tui, const apl_app *const app,
         }
 
         ncinput input = {};
-        const uint32_t id = notcurses_get_blocking(tui->notcurses, &input);
+        input.id = notcurses_get_blocking(tui->notcurses, &input);
+        apl_tui_input_normalize(&input);
+        const uint32_t id = input.id;
         if (id == (uint32_t)-1) {
             apl_error_set(error, APL_ERR_TUI_INPUT, "terminal input became unavailable");
             status = APL_ERR_TUI_INPUT;

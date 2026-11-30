@@ -6,6 +6,52 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
+
+/** Notcurses changes console state but does not restore it on Windows. */
+static void restore_windows_console(apl_tui *const tui)
+{
+    if (!tui->console_saved) {
+        return;
+    }
+    (void)fflush(stdout);
+    (void)SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), tui->input_mode);
+    (void)SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), tui->output_mode);
+    (void)SetConsoleCP(tui->input_code_page);
+    (void)SetConsoleOutputCP(tui->output_code_page);
+    if (tui->input_text_mode != -1) {
+        (void)_setmode(STDIN_FILENO, tui->input_text_mode);
+    }
+    if (tui->output_text_mode != -1) {
+        (void)_setmode(STDOUT_FILENO, tui->output_text_mode);
+    }
+    tui->console_saved = false;
+}
+
+static bool save_windows_console(apl_tui *const tui)
+{
+    if (!GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &tui->input_mode) ||
+        !GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &tui->output_mode)) {
+        return false;
+    }
+    tui->input_code_page = GetConsoleCP();
+    tui->output_code_page = GetConsoleOutputCP();
+    (void)fflush(stdout);
+    /* Preserve UTF-8/VT bytes verbatim, without CRT text-mode translation. */
+    tui->input_text_mode = _setmode(STDIN_FILENO, _O_BINARY);
+    tui->output_text_mode = _setmode(STDOUT_FILENO, _O_BINARY);
+    tui->console_saved = true;
+    if (tui->input_text_mode == -1 || tui->output_text_mode == -1) {
+        restore_windows_console(tui);
+        return false;
+    }
+    return true;
+}
+#endif
+
 /** A usable interactive terminal is required: stdin and stdout must both be
  *  terminal devices. Without one, Notcurses would initialize headless and
  *  the shell could never be operated (input EOFs immediately), so refuse
@@ -63,12 +109,21 @@ apl_status apl_tui_start(apl_tui *const tui, apl_error *const error)
 
     const notcurses_options options = {};
 #ifdef _WIN32
+    if (!save_windows_console(tui)) {
+        apl_error_set(error, APL_ERR_TUI_INIT,
+                      "a native Windows console is required; use Windows Terminal or a "
+                      "ConPTY-enabled terminal (mintty requires ConPTY support)");
+        return APL_ERR_TUI_INIT;
+    }
     /* No multimedia backend: keep the Windows build free of external DLLs. */
     struct notcurses *const context = notcurses_core_init(&options, nullptr);
 #else
     struct notcurses *const context = notcurses_init(&options, nullptr);
 #endif
     if (context == nullptr) {
+#ifdef _WIN32
+        restore_windows_console(tui);
+#endif
         /* Partial startup: there is no context to stop, and the value stays
          * uninitialized so cleanup paths remain safe. */
         tui->notcurses = nullptr;
@@ -88,5 +143,8 @@ void apl_tui_stop(apl_tui *const tui)
         return;
     }
     notcurses_stop(tui->notcurses);
+#ifdef _WIN32
+    restore_windows_console(tui);
+#endif
     tui->notcurses = nullptr;
 }
