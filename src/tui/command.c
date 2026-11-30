@@ -90,8 +90,8 @@ static const apl_tui_command_spec COMMANDS[] = {
     {"project show", "ps", "project show <title-or-id>",
      "Open one project by unique title or stable ID.", nullptr, nullptr,
      APL_TUI_COMMAND_PROJECT_SHOW, 1, 1, 0, 0},
-    {"project edit", "pe", "project edit <title-or-id>", "Open one project's edit form.", nullptr,
-     nullptr, APL_TUI_COMMAND_PROJECT_EDIT, 1, 1, 0, 0},
+    {"project edit", "pe", "project edit <title-or-id>", "Edit one project.", nullptr,
+     PROJECT_NEW_OPTIONS, APL_TUI_COMMAND_PROJECT_EDIT, 1, 1, 0, APL_COUNT_OF(PROJECT_NEW_OPTIONS)},
     {"project archive", "pa", "project archive <title-or-id>",
      "Archive one project after confirmation.", nullptr, nullptr, APL_TUI_COMMAND_PROJECT_ARCHIVE,
      1, 1, 0, 0},
@@ -101,19 +101,37 @@ static const apl_tui_command_spec COMMANDS[] = {
      PROJECT_LOG_OPTIONS, APL_TUI_COMMAND_PROJECT_LOG, 1, 1, 0, APL_COUNT_OF(PROJECT_LOG_OPTIONS)},
     {"budget list", "bl", "budget list", "Open the active team's budget report.", nullptr, nullptr,
      APL_TUI_COMMAND_BUDGET_LIST, 0, 0, 0, 0},
-    {"budget new", "bn", "budget new", "Open the budget plan form.", nullptr, nullptr,
-     APL_TUI_COMMAND_BUDGET_NEW, 0, 0, 0, 0},
-    {"budget archive", "ba", "budget archive",
-     "Archive the selected budget plan after confirmation.", nullptr, nullptr,
-     APL_TUI_COMMAND_BUDGET_ARCHIVE, 0, 0, 0, 0},
     {"help", "h", "help [command ...]", "Show command help.", nullptr, nullptr,
-     APL_TUI_COMMAND_HELP, 0, 8, 0, 0},
+     APL_TUI_COMMAND_HELP, 0, APL_TUI_COMMAND_MAX_POSITIONALS, 0, 0},
     {"about", "ab", "about", "Show application information.", nullptr, nullptr,
      APL_TUI_COMMAND_ABOUT, 0, 0, 0, 0},
     {"version", "ver", "version", "Show version and build information.", nullptr, nullptr,
      APL_TUI_COMMAND_VERSION, 0, 0, 0, 0},
     {"quit", "q", "quit", "Quit the application.", nullptr, nullptr, APL_TUI_COMMAND_QUIT, 0, 0, 0,
      0},
+    {"select", nullptr, "select [row]", "Select a numbered row in the current list (starts at 1).",
+     nullptr, nullptr, APL_TUI_COMMAND_SELECT_ROW, 0, 1, 0, 0},
+#define OPTIONS(...) ((const char *const[]){nullptr __VA_OPT__(, ) __VA_ARGS__})
+#define ALIAS_WINDOW(id, alias, name, args, summary, screen, list, handler, key, target, ...)      \
+    {name,                                                                                         \
+     alias,                                                                                        \
+     name args,                                                                                    \
+     summary,                                                                                      \
+     nullptr,                                                                                      \
+     OPTIONS(__VA_ARGS__) + 1,                                                                     \
+     APL_TUI_COMMAND_##id,                                                                         \
+     0,                                                                                            \
+     target,                                                                                       \
+     0,                                                                                            \
+     APL_COUNT_OF(OPTIONS(__VA_ARGS__)) - 1},
+#define WINDOW(id, ...) ALIAS_WINDOW(id, nullptr, __VA_ARGS__)
+#define MENU(id, name, summary, action)                                                            \
+    {name, nullptr, name, summary, nullptr, nullptr, APL_TUI_COMMAND_##id, 0, 0, 0, 0},
+#include "tui/command_routes.def"
+#undef MENU
+#undef WINDOW
+#undef ALIAS_WINDOW
+#undef OPTIONS
 };
 
 static constexpr size_t COMMAND_COUNT = APL_COUNT_OF(COMMANDS);
@@ -411,9 +429,17 @@ apl_tui_command_parse_result apl_tui_command_parse(const char *const line)
     const apl_tui_command_spec *const spec = find_matching_spec(&tokens, &matched);
     if (spec == nullptr || matched == 0) {
         const apl_tui_command_spec *const incomplete = find_incomplete_spec(&tokens);
-        if (incomplete == nullptr && tokens.count == 1) {
+        if (tokens.count == 1) {
             apl_tui_section section = APL_TUI_SECTION_COUNT;
-            if (apl_tui_section_from_name(tokens.tokens[0], &section)) {
+            bool canonical_view = false;
+            for (size_t index = 0; index < APL_COUNT_OF(VIEW_CHOICES); ++index) {
+                if (apl_tui_text_equal_ci(tokens.tokens[0], VIEW_CHOICES[index])) {
+                    canonical_view = true;
+                    break;
+                }
+            }
+            if ((canonical_view || incomplete == nullptr) &&
+                apl_tui_section_from_name(tokens.tokens[0], &section)) {
                 result.spec = apl_tui_command_by_id(APL_TUI_COMMAND_VIEW);
                 result.request.id = APL_TUI_COMMAND_VIEW;
                 (void)snprintf(result.request.command, sizeof(result.request.command), "view");
@@ -431,10 +457,19 @@ apl_tui_command_parse_result apl_tui_command_parse(const char *const line)
             (void)snprintf(result.suggestion, sizeof(result.suggestion), "Try: %s",
                            incomplete->usage);
         } else {
-            (void)snprintf(result.error, sizeof(result.error), "Unknown command '%.180s'.",
-                           tokens.tokens[0]);
-            (void)snprintf(result.suggestion, sizeof(result.suggestion),
-                           "Type :help for the command list.");
+            token_list family = {.count = 1};
+            (void)snprintf(family.tokens[0], sizeof(family.tokens[0]), "%s", tokens.tokens[0]);
+            if (tokens.count > 1 && find_incomplete_spec(&family) != nullptr) {
+                (void)snprintf(result.error, sizeof(result.error), "Unknown subcommand '%.180s'.",
+                               tokens.tokens[1]);
+                (void)snprintf(result.suggestion, sizeof(result.suggestion), "Try :help %.180s.",
+                               tokens.tokens[0]);
+            } else {
+                (void)snprintf(result.error, sizeof(result.error), "Unknown command '%.180s'.",
+                               tokens.tokens[0]);
+                (void)snprintf(result.suggestion, sizeof(result.suggestion),
+                               "Type :help for the command list.");
+            }
         }
         return result;
     }
@@ -465,6 +500,8 @@ apl_tui_command_parse_result apl_tui_command_parse(const char *const line)
             }
             if (find_option_spec(spec, name) == nullptr) {
                 (void)snprintf(result.error, sizeof(result.error), "Unknown option '--%s'.", name);
+                (void)snprintf(result.suggestion, sizeof(result.suggestion), "See :help %s.",
+                               spec->name);
                 result.status = APL_TUI_COMMAND_INVALID;
                 return result;
             }
@@ -475,20 +512,14 @@ apl_tui_command_parse_result apl_tui_command_parse(const char *const line)
                 return result;
             }
             if (value == nullptr) {
-                if (index + 1 >= tokens.count || tokens.tokens[index + 1][0] == '-' ||
-                    tokens.tokens[index + 1][1] == '-') {
+                if (index + 1 >= tokens.count ||
+                    (tokens.tokens[index + 1][0] == '-' && tokens.tokens[index + 1][1] == '-')) {
                     (void)snprintf(result.error, sizeof(result.error),
                                    "Option '--%s' requires a value.", name);
                     result.status = APL_TUI_COMMAND_INVALID;
                     return result;
                 }
                 value = tokens.tokens[++index];
-            }
-            if (value[0] == '\0') {
-                (void)snprintf(result.error, sizeof(result.error),
-                               "Option '--%s' requires a non-empty value.", name);
-                result.status = APL_TUI_COMMAND_INVALID;
-                return result;
             }
             apl_tui_command_option *const option =
                 &result.request.options[result.request.option_count++];
@@ -502,7 +533,8 @@ apl_tui_command_parse_result apl_tui_command_parse(const char *const line)
             result.status = APL_TUI_COMMAND_INVALID;
             return result;
         }
-        if (result.request.positional_count >= spec->max_positionals) {
+        if (result.request.positional_count >= spec->max_positionals ||
+            result.request.positional_count >= APL_TUI_COMMAND_MAX_POSITIONALS) {
             (void)snprintf(result.error, sizeof(result.error),
                            "Too many values for '%s'. Quote names containing spaces.", spec->name);
             result.status = APL_TUI_COMMAND_INVALID;
@@ -603,6 +635,13 @@ void apl_tui_command_help(const apl_tui_command_spec *const spec, char *const ou
             (void)append_output(out, out_size, " --%s <value>", spec->option_names[index]);
         }
         (void)append_output(out, out_size, "\n");
+        if (spec->id >= APL_TUI_COMMAND_SETTINGS_DATABASE ||
+            spec->id == APL_TUI_COMMAND_BUDGET_NEW || spec->id == APL_TUI_COMMAND_PROJECT_EDIT) {
+            (void)append_output(out, out_size,
+                                "Omit values to open the form. Complete values submit to the same "
+                                "save or review step as the window. Use --option= to clear an "
+                                "optional field.\n");
+        }
     }
     if (spec->choice_count > 0) {
         char choices[APL_TUI_COMMAND_SUGGESTION_MAX];
@@ -620,28 +659,18 @@ void apl_tui_command_registry_help(char *const out, const size_t out_size)
         return;
     }
     out[0] = '\0';
-    (void)append_output(out, out_size, "Commands (open with :, Tab completes)\n\n");
-    (void)append_output(
-        out, out_size,
-        "Views\n"
-        "- view <view>  (v)\n"
-        "- overview [active|all]  (ov)\n"
-        "Teams\n"
-        "- team list  (tl)\n"
-        "- team switch <name-or-id>  (ts)\n"
-        "- team create [--name NAME] [--notes NOTES]  (tc)\n"
-        "People\n"
-        "- driver list  (dl)\n"
-        "- driver new [--name NAME] [--short NAME] [--notes NOTES]  (dn)\n"
-        "- driver show <id-or-name>  (ds)\n"
-        "- membership add [--driver TARGET] [--start D] [--end D] [--role R]  (ma)\n"
-        "- membership end [--driver TARGET] [--end D]  (me)\n"
-        "Seasons: season list (sl) - season new (sn) - season select (ss)\n"
-        "Cars: car list (cl) - car new (cn) - car show (cs)\n"
-        "Development: project list/new/show/edit/archive/log (pl/pn/ps/pe/pa/plog)\n"
-        "Budgets: budget list/new/archive (bl/bn/ba)\n"
-        "Other: help [command ...] (h) - about (ab) - version (ver) - quit (q)\n"
-        "Shortcuts: :teams :people :history :settings\n");
+    (void)append_output(out, out_size,
+                        "Commands (open with :, Tab completes)\n"
+                        "Use :help <command> for arguments and options.\n\n");
+    for (size_t index = 0; index < COMMAND_COUNT; ++index) {
+        const apl_tui_command_spec *const spec = &COMMANDS[index];
+        (void)append_output(out, out_size, "- %s", spec->name);
+        if (spec->alias != nullptr) {
+            (void)append_output(out, out_size, "  (%s)", spec->alias);
+        }
+        (void)append_output(out, out_size, "\n");
+    }
+    (void)append_output(out, out_size, "\nView names are also shortcuts: :teams, :money, etc.\n");
 }
 
 void apl_tui_command_match_help(const char *const prefix, char *const out, const size_t out_size)
@@ -662,62 +691,43 @@ void apl_tui_command_match_help(const char *const prefix, char *const out, const
             continue;
         }
         ++matches;
-        (void)append_output(out, out_size, "- %s  (%s)\n  %s\n", spec->usage, spec->alias,
-                            spec->summary);
+        (void)append_output(out, out_size, "- %s", spec->usage);
+        if (spec->alias != nullptr) {
+            (void)append_output(out, out_size, "  (%s)", spec->alias);
+        }
+        (void)append_output(out, out_size, "\n  %s\n", spec->summary);
     }
     if (matches == 0) {
-        (void)append_output(out, out_size, "No command matches '%s'.\n\n", prefix);
-        apl_tui_command_registry_help(out, out_size);
+        (void)append_output(out, out_size, "No command matches '%s'. Use :help for all commands.",
+                            prefix);
     }
 }
 
 static void append_candidate(char *const out, const size_t out_size, const char *const candidate)
 {
     const size_t length = strlen(out);
-    (void)snprintf(out + length, out_size - length, "%s%s", (length > 0) ? " | " : "", candidate);
-}
-
-static bool append_choice_completion(char *const out, const size_t out_size,
-                                     const char *const command_part, const char *const spec_usage,
-                                     const char *const *const choices, const unsigned choice_count,
-                                     const char *const word)
-{
-    unsigned matches = 0;
-    for (unsigned index = 0; index < choice_count; ++index) {
-        if (apl_tui_text_starts_with_ci(choices[index], word)) {
-            char candidate[APL_TUI_COMMAND_WORD_MAX];
-            (void)snprintf(candidate, sizeof(candidate), "%s %s", command_part, choices[index]);
-            append_candidate(out, out_size, candidate);
-            ++matches;
-        }
-    }
-    if (matches == 0) {
-        (void)snprintf(out, out_size, "%s", spec_usage);
-    }
-    return matches > 0;
-}
-
-static void complete_team_subcommand(char *const out, const size_t out_size, const char *const word)
-{
-    static const char *const SUBCOMMANDS[] = {"list", "switch", "create"};
-    for (size_t index = 0; index < APL_COUNT_OF(SUBCOMMANDS); ++index) {
-        if (apl_tui_text_starts_with_ci(SUBCOMMANDS[index], word)) {
-            char candidate[APL_TUI_COMMAND_NAME_MAX];
-            (void)snprintf(candidate, sizeof(candidate), "team %s", SUBCOMMANDS[index]);
-            append_candidate(out, out_size, candidate);
-        }
+    const char *const separator = length > 0 ? " | " : "";
+    if (strlen(separator) + strlen(candidate) < out_size - length) {
+        (void)snprintf(out + length, out_size - length, "%s%s", separator, candidate);
     }
 }
 
-static void complete_subcommands(char *const out, const size_t out_size, const char *const group,
-                                 const char *const *const subcommands, const size_t count,
-                                 const char *const word)
+static void complete_argument(const apl_tui_command_spec *const spec, const char *const start,
+                              const char *const word, char *const out, const size_t out_size)
 {
-    for (size_t index = 0; index < count; ++index) {
-        if (apl_tui_text_starts_with_ci(subcommands[index], word)) {
-            char candidate[APL_TUI_COMMAND_NAME_MAX];
-            (void)snprintf(candidate, sizeof(candidate), "%s %s", group, subcommands[index]);
-            append_candidate(out, out_size, candidate);
+    const bool option = word[0] == '-';
+    const unsigned count = option ? spec->option_count : spec->choice_count;
+    for (unsigned index = 0; index < count; ++index) {
+        char value[APL_TUI_COMMAND_WORD_MAX];
+        (void)snprintf(value, sizeof(value), "%s%s", option ? "--" : "",
+                       option ? spec->option_names[index] : spec->choices[index]);
+        if (apl_tui_text_starts_with_ci(value, word)) {
+            char candidate[APL_TUI_COMMAND_SUGGESTION_MAX];
+            const int length =
+                snprintf(candidate, sizeof(candidate), "%.*s%s", (int)(word - start), start, value);
+            if (length >= 0 && (size_t)length < sizeof(candidate)) {
+                append_candidate(out, out_size, candidate);
+            }
         }
     }
 }
@@ -739,131 +749,36 @@ void apl_tui_command_complete(const char *const prefix, char *const out, const s
         ++cursor;
     }
 
-    if (*cursor == '\0') {
-        (void)snprintf(
-            out, out_size,
-            "view | overview | team list | team switch | team create | driver list | "
-            "driver new | driver show | membership add | membership end | season list | "
-            "season new | season select | car list | car new | car show | help | about | "
-            "version | quit");
-        return;
-    }
-
-    const char *const last_space = strrchr(cursor, ' ');
-    char command_part[APL_TUI_COMMAND_NAME_MAX] = "";
     const char *word = cursor;
-    if (last_space != nullptr) {
-        size_t length = (size_t)(last_space - cursor);
-        while (length > 0 && is_space(cursor[length - 1])) {
-            --length;
-        }
-        if (length >= sizeof(command_part)) {
-            length = sizeof(command_part) - 1;
-        }
-        memcpy(command_part, cursor, length);
-        command_part[length] = '\0';
-        word = last_space + 1;
-    }
-
-    if (command_part[0] != '\0') {
-        if (apl_tui_text_equal_ci(command_part, "view") ||
-            apl_tui_text_equal_ci(command_part, "v")) {
-            (void)append_choice_completion(out, out_size, command_part,
-                                           "view <overview|teams|people|events|money|development|"
-                                           "parts|history|settings>",
-                                           VIEW_CHOICES, APL_COUNT_OF(VIEW_CHOICES), word);
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "overview") ||
-            apl_tui_text_equal_ci(command_part, "ov")) {
-            (void)append_choice_completion(out, out_size, command_part, "overview [active|all]",
-                                           OVERVIEW_CHOICES, APL_COUNT_OF(OVERVIEW_CHOICES), word);
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "team")) {
-            complete_team_subcommand(out, out_size, word);
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "driver")) {
-            static const char *const SUBCOMMANDS[] = {"list", "new", "show"};
-            complete_subcommands(out, out_size, "driver", SUBCOMMANDS, APL_COUNT_OF(SUBCOMMANDS),
-                                 word);
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "membership")) {
-            static const char *const SUBCOMMANDS[] = {"add", "end"};
-            complete_subcommands(out, out_size, "membership", SUBCOMMANDS,
-                                 APL_COUNT_OF(SUBCOMMANDS), word);
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "season")) {
-            static const char *const SUBCOMMANDS[] = {"list", "new", "select"};
-            complete_subcommands(out, out_size, "season", SUBCOMMANDS, APL_COUNT_OF(SUBCOMMANDS),
-                                 word);
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "car")) {
-            static const char *const SUBCOMMANDS[] = {"list", "new", "show"};
-            complete_subcommands(out, out_size, "car", SUBCOMMANDS, APL_COUNT_OF(SUBCOMMANDS),
-                                 word);
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "team create") && word[0] == '-') {
-            append_candidate(out, out_size, "team create --name");
-            append_candidate(out, out_size, "team create --notes");
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "driver new") && word[0] == '-') {
-            append_candidate(out, out_size, "driver new --name");
-            append_candidate(out, out_size, "driver new --short");
-            append_candidate(out, out_size, "driver new --notes");
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "season new") && word[0] == '-') {
-            append_candidate(out, out_size, "season new --label");
-            append_candidate(out, out_size, "season new --start");
-            append_candidate(out, out_size, "season new --end");
-            append_candidate(out, out_size, "season new --notes");
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "car new") && word[0] == '-') {
-            append_candidate(out, out_size, "car new --label");
-            append_candidate(out, out_size, "car new --chassis");
-            append_candidate(out, out_size, "car new --notes");
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "membership add") && word[0] == '-') {
-            append_candidate(out, out_size, "membership add --driver");
-            append_candidate(out, out_size, "membership add --start");
-            append_candidate(out, out_size, "membership add --end");
-            append_candidate(out, out_size, "membership add --role");
-            append_candidate(out, out_size, "membership add --notes");
-            return;
-        }
-        if (apl_tui_text_equal_ci(command_part, "membership end") && word[0] == '-') {
-            append_candidate(out, out_size, "membership end --driver");
-            append_candidate(out, out_size, "membership end --end");
-            return;
-        }
-        const apl_tui_command_spec *const existing = apl_tui_command_lookup(command_part);
-        if (existing != nullptr) {
-            (void)snprintf(out, out_size, "%s", existing->usage);
-            return;
+    for (const char *character = cursor; *character != '\0'; ++character) {
+        if (is_space(*character)) {
+            word = character + 1;
         }
     }
 
-    static const char *const VIEW_SHORTCUTS[] = {
-        "teams", "people", "events", "money", "development", "parts", "history", "settings",
-    };
     for (size_t index = 0; index < COMMAND_COUNT; ++index) {
-        if (apl_tui_text_starts_with_ci(COMMANDS[index].name, word) ||
-            apl_tui_text_starts_with_ci(COMMANDS[index].alias, word)) {
+        if (apl_tui_text_starts_with_ci(COMMANDS[index].name, cursor) ||
+            apl_tui_text_equal_ci(COMMANDS[index].alias, cursor)) {
             append_candidate(out, out_size, COMMANDS[index].name);
         }
     }
-    for (size_t index = 0; index < APL_COUNT_OF(VIEW_SHORTCUTS); ++index) {
-        if (apl_tui_text_starts_with_ci(VIEW_SHORTCUTS[index], word)) {
-            append_candidate(out, out_size, VIEW_SHORTCUTS[index]);
+    if (word == cursor) {
+        for (size_t index = 0; index < APL_COUNT_OF(VIEW_CHOICES); ++index) {
+            if (apl_tui_text_starts_with_ci(VIEW_CHOICES[index], cursor) &&
+                apl_tui_command_lookup(VIEW_CHOICES[index]) == nullptr) {
+                append_candidate(out, out_size, VIEW_CHOICES[index]);
+            }
         }
+        return;
+    }
+    token_list tokens = {};
+    char error[APL_TUI_COMMAND_ERROR_MAX];
+    if (!tokenize(cursor, &tokens, error, sizeof(error))) {
+        return;
+    }
+    unsigned matched = 0;
+    const apl_tui_command_spec *const spec = find_matching_spec(&tokens, &matched);
+    if (spec != nullptr && matched < tokens.count + (*word == '\0')) {
+        complete_argument(spec, cursor, word, out, out_size);
     }
 }

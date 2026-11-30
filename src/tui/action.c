@@ -336,6 +336,7 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
         return APL_OK;
     case APL_TUI_COMMAND_NONE:
     case APL_TUI_COMMAND_ID_COUNT:
+    default:
         break;
     }
     apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "command has no action");

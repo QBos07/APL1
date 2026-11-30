@@ -317,6 +317,7 @@ void open_selected_part_unit(shell_state *const state)
         return;
     }
     state->part_unit_list_offset = state->list.offset;
+    state->part_unit_return_to_fitment = false;
     open_part_unit_detail(state, state->part_units[state->list.selected]);
 }
 
@@ -714,7 +715,10 @@ void handle_parts_fitment_input(shell_state *const state, const uint32_t id)
             APL_OK) {
             show_error_dialog(state, &error);
         } else {
+            state->fitment_return_index = state->list.selected;
+            state->fitment_return_offset = state->list.offset;
             open_part_unit_detail(state, unit);
+            state->part_unit_return_to_fitment = state->screen == SHELL_SCREEN_PART_UNIT_DETAIL;
         }
     }
 }
@@ -934,6 +938,17 @@ void handle_part_unit_detail_input(shell_state *const state, const uint32_t id)
     }
     switch (id) {
     case NCKEY_ESC:
+        if (state->part_unit_return_to_fitment) {
+            state->part_unit_return_to_fitment = false;
+            state->screen = SHELL_SCREEN_PARTS_FITMENT;
+            if (!reload_parts_with_filters(state, &error)) {
+                show_error_dialog(state, &error);
+                return;
+            }
+            state->list.offset = state->fitment_return_offset;
+            apl_tui_list_select(&state->list, state->fitment_return_index);
+            return;
+        }
         state->screen = SHELL_SCREEN_PART_UNIT_LIST;
         if (!reload_parts_with_filters(state, &error)) {
             show_error_dialog(state, &error);

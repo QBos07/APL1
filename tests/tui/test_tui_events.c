@@ -459,6 +459,9 @@ Test(tui_events, duplicate_choices_preserve_single_and_batch_values)
     cr_assert_not(existing.has_laps);
     state.dialog.focus = state.dialog.field_count;
     handle_dialog_input(&state, &enter);
+    cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_OUTCOME_REVIEW);
+    state.dialog.focus = 1;
+    handle_dialog_input(&state, &enter);
     cr_assert_eq(apl_outcome_repository_get(&app.db, team.id, first_id, &existing, &error), APL_OK);
     cr_assert_eq(existing.laps, 5);
     cr_assert_str_eq(existing.notes, "single preserved");

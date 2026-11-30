@@ -455,6 +455,11 @@ class Smoke:
         self.run(["xdotool", "type", "--delay", "20", text], env=self.display_env)
         time.sleep(0.15)
 
+    def run_command(self, text: str) -> None:
+        self.type_text(":")
+        self.type_text(text)
+        self.send_keys("Return")
+
     def database_query(self, sql: str):
         with sqlite3.connect(self.database_path) as connection:
             return connection.execute(sql).fetchone()
@@ -662,6 +667,9 @@ class Smoke:
             ("part_type_created",),
             ("part_unit_created",),
             ("lifecycle_installed",),
+            ("event_created",),
+            ("session_created",),
+            ("outcome_created",),
         ]
         if activity != expected_activity:
             self.fail(f"unexpected activity rows after smoke run: {activity!r}")
@@ -927,6 +935,8 @@ class Smoke:
             "history filters cleared by mouse", ("Ent:all", "Act:all")
         )
         self.click_cell(4, 25)
+        if "Activity detail" not in self.visible_text():
+            self.click_cell(4, 25)
         self.wait_for_content("history row mouse detail", ("Activity detail", "car_created"))
         self.send_keys("Escape")
         self.log("history filters and first row responded to mouse")
@@ -996,6 +1006,9 @@ class Smoke:
         )
         self.wait_for_content("expense detail", ("Expense", "EUR -250.00", "Entry ID: #2"))
         self.send_keys("Escape")
+        self.run_command("money filter --description 'Test tyres'")
+        self.wait_for_content("command-filtered ledger", ("Description: Test tyres", "1 result"))
+        self.run_command("money clear")
 
         self.send_keys("b")
         self.wait_for_content("budget report", ("Budget report:", "unplanned"))
@@ -1048,7 +1061,7 @@ class Smoke:
         self.type_text(":")
         self.type_text("view development")
         self.send_keys("Return")
-        self.wait_for_content("development view", ("Development:", "No projects match"))
+        self.wait_for_content("development view", ("Development:", "No visible projects"))
         self.send_keys("n")
         self.wait_for_content("project form", ("Create project", "Title"))
         self.type_text("Aero")
@@ -1059,13 +1072,7 @@ class Smoke:
             lambda: self.database_query("SELECT COUNT(*) FROM projects;") == (1,),
         )
         self.wait_for_content("project detail", ("Project: Aero", "No updates recorded"))
-        self.send_keys("u")
-        self.wait_for_content("project update form", ("Log project update", "Update date"))
-        self.type_text("2026-01-10")
-        self.send_keys("Tab")
-        self.type_text("First update")
-        self.send_keys("Tab", "Tab", "Tab")
-        self.send_keys("Return")
+        self.run_command("project log Aero --date 2026-01-10 --summary 'First update'")
         self.wait_for_database(
             "project update row",
             lambda: self.database_query("SELECT COUNT(*) FROM project_updates;") == (1,),
@@ -1128,10 +1135,23 @@ class Smoke:
         )
         self.send_keys("Escape", "Escape")
         self.wait_for_content("derived fitment row", ("Recorded fitment slots: 1", "SF-26", "front"))
+        self.run_command("parts filter --position front")
+        self.wait_for_content("command-filtered fitment", ("Position:front", "SF-26"))
         self.log("created a part register entry and recorded an install through its review form")
-        self.type_text(":")
-        self.type_text("tl")
-        self.send_keys("Return")
+
+        self.run_command("event new --name 'Race weekend' --date 2026-02-15")
+        self.run_command("event show 1")
+        self.run_command("session new --label Race")
+        self.run_command("session show 1")
+        self.wait_for_content("command opens session", ("Race weekend", "Charles Leclerc", "no outcome record"))
+        self.run_command("outcome enter 1 --laps 0")
+        self.wait_for_database(
+            "outcome command row",
+            lambda: self.database_query("SELECT laps, finish_position FROM driver_outcomes;")
+            == (0, None),
+        )
+        self.log("event, session and outcome commands recorded values without filling missing fields")
+        self.run_command("tl")
         self.wait_for_content("return to teams after parts", ("Ferrari", "McLaren"))
 
         self.type_text(":")
@@ -1155,12 +1175,14 @@ class Smoke:
         self.type_text(":")
         self.type_text("help")
         self.send_keys("Return")
-        self.wait_for_content("formatted command help", ("Command help", "Views", "Teams", "(tl)", "Shortcuts:"))
+        self.wait_for_content(
+            "formatted command help", ("Command help", "Tab completes", "(tl)", "Up/Down scroll")
+        )
         help_screen = self.visible_text()
         if "- team list (tl)" not in help_screen:
             self.fail("command help lost its explicit line breaks")
         self.send_keys("Escape")
-        self.log("command help kept headings and one command per line")
+        self.log("command help kept one command per line")
 
         self.type_text(":")
         self.type_text("team create")
@@ -1198,7 +1220,7 @@ class Smoke:
         self.log("xterm window was cleaned up")
 
         # Relaunch the same database and verify the selected team persists.
-        self.start_xterm()
+        self.start_xterm(geometry="120x24")
         self.wait_for_content("relaunch screen", ("Ferrari",))
         if "No teams have been added yet." in self.read_xterm_log():
             self.fail("relaunch incorrectly showed the first-run welcome screen")
@@ -1211,6 +1233,9 @@ class Smoke:
             == ("Ferrari",),
         )
         self.log("relaunch shows the persisted active team")
+        self.run_command("event show 1")
+        self.run_command("session show 1")
+        self.wait_for_content("persisted command outcome", ("Charles Leclerc", "laps:0"))
         self.quit()
         self.check_exit_status()
         self.check_window_cleanup()

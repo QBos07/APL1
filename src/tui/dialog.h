@@ -65,6 +65,7 @@ typedef struct apl_tui_dialog {
     unsigned option_count;
     unsigned option_offset;
     unsigned viewport_rows;
+    unsigned message_offset;
     apl_tui_dialog_option options[APL_TUI_DIALOG_OPTIONS_MAX];
 } apl_tui_dialog;
 
@@ -105,6 +106,10 @@ bool apl_tui_dialog_active(const apl_tui_dialog *dialog);
 
 /** Move focus/selection with wrap (clamped for confirmations). */
 void apl_tui_dialog_move_focus(apl_tui_dialog *dialog, int delta);
+
+/** Scroll a multi-line information dialog by logical lines. */
+void apl_tui_dialog_scroll_message(apl_tui_dialog *dialog, int delta);
+const char *apl_tui_dialog_visible_message(const apl_tui_dialog *dialog);
 
 /** Activate the focused control.
  *

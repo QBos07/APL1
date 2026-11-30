@@ -147,7 +147,7 @@ Test(tui_command, option_errors_are_explicit)
 
 Test(tui_command, unknown_incomplete_and_invalid_are_distinguishable)
 {
-    const apl_tui_command_parse_result unknown = apl_tui_command_parse("SELECT * FROM teams;");
+    const apl_tui_command_parse_result unknown = apl_tui_command_parse("PRAGMA table_info(teams)");
     cr_assert_eq(unknown.status, APL_TUI_COMMAND_UNKNOWN);
     cr_assert_neq(strstr(unknown.error, "Unknown command"), nullptr);
 
@@ -179,10 +179,9 @@ Test(tui_command, help_and_completion_come_from_the_registry)
 {
     char registry[APL_TUI_COMMAND_HELP_MAX];
     apl_tui_command_registry_help(registry, sizeof(registry));
-    cr_assert_neq(strstr(registry, "Views\n"), nullptr);
-    cr_assert_neq(strstr(registry, "Teams\n"), nullptr);
-    cr_assert_neq(strstr(registry, "- team switch <name-or-id>  (ts)"), nullptr);
-    cr_assert_neq(strstr(registry, "team create [--name NAME]"), nullptr);
+    cr_assert_neq(strstr(registry, "- view  (v)\n"), nullptr);
+    cr_assert_neq(strstr(registry, "- team switch  (ts)\n"), nullptr);
+    cr_assert_neq(strstr(registry, "- team create  (tc)\n"), nullptr);
     cr_assert_neq(strstr(registry, "(tl)"), nullptr);
 
     const apl_tui_command_spec *const spec = apl_tui_command_lookup("team create");
@@ -193,19 +192,20 @@ Test(tui_command, help_and_completion_come_from_the_registry)
     cr_assert_neq(strstr(help, "Alias: tc"), nullptr);
 
     char completion[APL_TUI_COMMAND_SUGGESTION_MAX];
-    apl_tui_command_complete("team c", completion, sizeof(completion));
+    apl_tui_command_complete("team cr", completion, sizeof(completion));
     cr_assert_str_eq(completion, "team create");
     apl_tui_command_complete("vi", completion, sizeof(completion));
-    cr_assert_str_eq(completion, "view");
+    cr_assert_str_eq(completion, "view | view next | view previous");
     apl_tui_command_complete("view t", completion, sizeof(completion));
     cr_assert_str_eq(completion, "view teams");
     apl_tui_command_complete("v m", completion, sizeof(completion));
     cr_assert_str_eq(completion, "v money");
     apl_tui_command_complete("view p", completion, sizeof(completion));
-    cr_assert_str_eq(completion, "view people | view parts");
+    cr_assert_neq(strstr(completion, "view people"), nullptr);
+    cr_assert_neq(strstr(completion, "view parts"), nullptr);
     apl_tui_command_complete("view ", completion, sizeof(completion));
     cr_assert_neq(strstr(completion, "view teams"), nullptr);
-    apl_tui_command_complete("team s", completion, sizeof(completion));
+    apl_tui_command_complete("team sw", completion, sizeof(completion));
     cr_assert_str_eq(completion, "team switch");
     apl_tui_command_complete("teams", completion, sizeof(completion));
     cr_assert_str_eq(completion, "teams");
@@ -254,7 +254,7 @@ Test(tui_command, phase_three_reference_commands_parse)
     cr_assert_str_eq(completion, "season new");
     char help[APL_TUI_COMMAND_HELP_MAX];
     apl_tui_command_registry_help(help, sizeof(help));
-    cr_assert_neq(strstr(help, "People\n"), nullptr);
+    cr_assert_neq(strstr(help, "- driver list"), nullptr);
     cr_assert_neq(strstr(help, "- membership add"), nullptr);
 }
 
@@ -297,4 +297,58 @@ Test(tui_command, help_prefix_finds_project_commands)
     cr_assert_neq(strstr(help, "project new"), nullptr);
     cr_assert_neq(strstr(help, "project log"), nullptr);
     cr_assert_eq(strstr(help, "team create"), nullptr);
+}
+
+Test(tui_command, every_registered_route_is_parseable_and_discoverable)
+{
+    char registry[APL_TUI_COMMAND_HELP_MAX];
+    apl_tui_command_registry_help(registry, sizeof(registry));
+    cr_assert_eq(apl_tui_command_count(), APL_TUI_COMMAND_ID_COUNT - 1);
+
+    for (size_t index = 0; index < apl_tui_command_count(); ++index) {
+        const apl_tui_command_spec *const spec = apl_tui_command_at(index);
+        cr_assert_eq(apl_tui_command_by_id(spec->id), spec, "%s", spec->name);
+        cr_assert_eq(apl_tui_command_lookup(spec->name), spec, "%s", spec->name);
+        cr_assert_not_null(strstr(registry, spec->name), "%s", spec->name);
+        if (spec->alias != nullptr) {
+            cr_assert_eq(apl_tui_command_lookup(spec->alias), spec, "%s", spec->alias);
+        }
+
+        char line[APL_TUI_COMMAND_NAME_MAX + 32];
+        (void)snprintf(line, sizeof(line), "%s%s%s", spec->name, spec->min_positionals ? " " : "",
+                       spec->min_positionals ? (spec->choice_count ? spec->choices[0] : "42") : "");
+        const apl_tui_command_parse_result parsed = apl_tui_command_parse(line);
+        cr_assert_eq(parsed.request.id, spec->id, "%s", line);
+        cr_assert(parsed.status == APL_TUI_COMMAND_OK ||
+                      parsed.status == APL_TUI_COMMAND_INCOMPLETE,
+                  "%s: %s", line, parsed.error);
+
+        char help[APL_TUI_COMMAND_HELP_MAX];
+        apl_tui_command_help(spec, help, sizeof(help));
+        for (unsigned option = 0; option < spec->option_count; ++option) {
+            const char *const name = spec->option_names[option];
+            cr_assert_not_null(strstr(help, name), "%s --%s", spec->name, name);
+            char prefix[APL_TUI_COMMAND_SUGGESTION_MAX];
+            char completion[APL_TUI_COMMAND_SUGGESTION_MAX];
+            (void)snprintf(prefix, sizeof(prefix), "%s --%.31s", line, name);
+            apl_tui_command_complete(prefix, completion, sizeof(completion));
+            cr_assert_not_null(strstr(completion, prefix), "%s: %s", prefix, completion);
+        }
+    }
+}
+
+Test(tui_command, option_completion_keeps_supplied_values_and_exact_amount_syntax)
+{
+    char completion[APL_TUI_COMMAND_SUGGESTION_MAX];
+    apl_tui_command_complete("money expense --description 'Set of tyres' --amo", completion,
+                             sizeof(completion));
+    cr_assert_str_eq(completion, "money expense --description 'Set of tyres' --amount");
+
+    const apl_tui_command_parse_result opening = apl_tui_command_parse(
+        "money opening --amount -25.00 --category Start --description 'Starting balance'");
+    cr_assert_eq(opening.status, APL_TUI_COMMAND_OK, "%s", opening.error);
+    cr_assert_str_eq(apl_tui_command_option_value(&opening.request, "amount"), "-25.00");
+    const apl_tui_command_parse_result clear = apl_tui_command_parse("event edit 1 --notes=");
+    cr_assert_eq(clear.status, APL_TUI_COMMAND_OK);
+    cr_assert_str_empty(apl_tui_command_option_value(&clear.request, "notes"));
 }

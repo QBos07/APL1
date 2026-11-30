@@ -128,6 +128,7 @@ void perform_archive(shell_state *const state, const int64_t team_id, apl_error 
 
 void perform_set_active(shell_state *const state, const int64_t team_id, apl_error *const error)
 {
+    const int64_t previous_team = active_team_id(state);
     const apl_status status = apl_team_service_set_active(state->app, team_id, error);
     if (status != APL_OK) {
         set_status_from_error(state, "Cannot switch team", error);
@@ -139,28 +140,21 @@ void perform_set_active(shell_state *const state, const int64_t team_id, apl_err
         show_error_dialog(state, error);
         return;
     }
-    if (state->section == APL_TUI_SECTION_MONEY) {
-        state->screen = SHELL_SCREEN_MONEY_LIST;
-        state->entry_detail = (apl_ledger_entry){};
-        if (load_ledger(state, 0, error) != APL_OK) {
-            show_error_dialog(state, error);
-            return;
-        }
-    }
-    if (state->section == APL_TUI_SECTION_EVENTS) {
-        clear_outcome_batch(state);
-        state->screen = SHELL_SCREEN_EVENT_LIST;
-        apl_event_repository_free_list(state->race_events);
-        state->race_events = nullptr;
-        state->race_event_count = 0;
-        apl_event_detail_free(&state->race_event_detail);
-        apl_session_detail_free(&state->race_session_detail);
-        apl_outcome_correction_free_list(state->outcome_corrections);
-        state->outcome_corrections = nullptr;
-        state->outcome_correction_count = 0;
+    if (team_id != previous_team) {
+        const shell_screen previous_screen = state->screen;
         apl_tui_list_set_count(&state->list, 0);
-        if (load_race_events(state, error) != APL_OK) {
-            show_error_dialog(state, error);
+        if (previous_screen == SHELL_SCREEN_SEASON_LIST ||
+            previous_screen == SHELL_SCREEN_SEASON_DETAIL) {
+            handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_SEASONS);
+        } else if (previous_screen == SHELL_SCREEN_CAR_LIST ||
+                   previous_screen == SHELL_SCREEN_CAR_DETAIL) {
+            handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_CARS);
+        } else if (previous_screen == SHELL_SCREEN_BUDGET_LIST) {
+            handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_BUDGETS);
+        } else {
+            set_section(state, state->section);
+        }
+        if (apl_tui_dialog_active(&state->dialog)) {
             return;
         }
     }
@@ -540,10 +534,21 @@ void handle_detail_input(shell_state *const state, const uint32_t id)
         return;
     }
     case 'x':
-    case 'X':
+    case 'X': {
         if (state->detail.meta.archived) {
             set_status_warning(state, "This team is already archived.");
-        } else if (!can_archive_team(state, &state->detail)) {
+            return;
+        }
+        apl_error error;
+        apl_error_init(&error);
+        apl_team *teams = nullptr;
+        size_t count = 0;
+        if (apl_team_service_list(state->app, false, &teams, &count, &error) != APL_OK) {
+            show_error_dialog(state, &error);
+            return;
+        }
+        apl_team_service_free_list(teams);
+        if (count <= 1) {
             set_status(state,
                        "The last active team cannot be archived. Create another team first.");
         } else {
@@ -555,6 +560,7 @@ void handle_detail_input(shell_state *const state, const uint32_t id)
             apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
         }
         return;
+    }
     case 'q':
     case 'Q':
         state->quit = true;

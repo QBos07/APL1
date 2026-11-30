@@ -1,5 +1,7 @@
 #include "tui/dialog.h"
 
+#include <string.h>
+
 #include <limits.h>
 
 #include "core/text.h"
@@ -168,6 +170,42 @@ static void move_choice_focus(apl_tui_dialog *const dialog, const int delta)
             keep_option_visible(dialog);
             return;
         }
+    }
+}
+
+const char *apl_tui_dialog_visible_message(const apl_tui_dialog *const dialog)
+{
+    const char *line = dialog->message;
+    for (unsigned offset = 0; offset < dialog->message_offset; ++offset) {
+        const char *const next = strchr(line, '\n');
+        if (next == nullptr || next[1] == '\0') {
+            break;
+        }
+        line = next + 1;
+    }
+    return line;
+}
+
+void apl_tui_dialog_scroll_message(apl_tui_dialog *const dialog, const int delta)
+{
+    if (dialog == nullptr ||
+        (dialog->kind != APL_TUI_DIALOG_ERROR && dialog->kind != APL_TUI_DIALOG_CONFIRM)) {
+        return;
+    }
+    if (delta < 0) {
+        const unsigned distance = 0U - (unsigned)delta;
+        dialog->message_offset =
+            distance < dialog->message_offset ? dialog->message_offset - distance : 0;
+        return;
+    }
+    const char *line = apl_tui_dialog_visible_message(dialog);
+    for (int step = 0; step < delta; ++step) {
+        const char *const next = strchr(line, '\n');
+        if (next == nullptr || next[1] == '\0') {
+            break;
+        }
+        line = next + 1;
+        ++dialog->message_offset;
     }
 }
 

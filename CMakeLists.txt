@@ -149,6 +149,7 @@ if(BUILD_TESTING)
     add_executable(apl1_tui_tests
         tests/tui/test_tui_action.c
         tests/tui/test_tui_command.c
+        tests/tui/test_tui_command_parity.c
         tests/tui/test_tui_command_line.c
         tests/tui/test_tui_development.c
         tests/tui/test_tui_events.c
@@ -280,6 +281,7 @@ add_library(apl_tui STATIC
     src/tui/text.c
     src/tui/theme.c
     src/tui/shell_common.c
+    src/tui/shell_commands.c
     src/tui/shell_dialogs.c
     src/tui/screen_teams.c
     src/tui/screen_people.c

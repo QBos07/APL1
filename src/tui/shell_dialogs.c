@@ -173,6 +173,30 @@ static void begin_replace_review(shell_state *const state)
 void handle_dialog_input(shell_state *const state, const ncinput *const input)
 {
     const uint32_t id = input->id;
+    if (state->dialog.kind == APL_TUI_DIALOG_CONFIRM && (id == NCKEY_PGUP || id == NCKEY_PGDOWN)) {
+        apl_tui_dialog_scroll_message(&state->dialog, id == NCKEY_PGUP ? -6 : 6);
+        return;
+    }
+    if (state->dialog.kind == APL_TUI_DIALOG_ERROR) {
+        switch (id) {
+        case NCKEY_UP:
+        case NCKEY_SCROLL_UP:
+            apl_tui_dialog_scroll_message(&state->dialog, -1);
+            return;
+        case NCKEY_DOWN:
+        case NCKEY_SCROLL_DOWN:
+            apl_tui_dialog_scroll_message(&state->dialog, 1);
+            return;
+        case NCKEY_PGUP:
+            apl_tui_dialog_scroll_message(&state->dialog, -6);
+            return;
+        case NCKEY_PGDOWN:
+            apl_tui_dialog_scroll_message(&state->dialog, 6);
+            return;
+        default:
+            break;
+        }
+    }
     if ((id == 'o' || id == 'O') && state->screen == SHELL_SCREEN_HISTORY_LIST &&
         state->dialog_context == SHELL_DIALOG_CONTEXT_ACTIVITY_DETAIL &&
         strcmp(state->dialog.title, "Activity detail") == 0) {
@@ -408,6 +432,11 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         return;
     }
 
+    if (state->dialog_context == SHELL_DIALOG_CONTEXT_OUTCOME_REVIEW) {
+        finish_outcome_review(state, result);
+        return;
+    }
+
     if (state->dialog_context == SHELL_DIALOG_CONTEXT_EVENT_CREATE ||
         state->dialog_context == SHELL_DIALOG_CONTEXT_EVENT_EDIT ||
         state->dialog_context == SHELL_DIALOG_CONTEXT_SESSION_CREATE ||
@@ -589,8 +618,14 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
                                                apl_error_message(&error));
             }
         } else {
+            int64_t type_id = 0;
+            if (part_resolve_type_id_for_dialog(state, dialog_value(state, 0), &type_id, &error) !=
+                APL_OK) {
+                apl_tui_dialog_set_field_error(&state->dialog, 0, apl_error_message(&error));
+                return;
+            }
             const bool saved = perform_part_unit_update(
-                state, state->dialog_part_type_id, dialog_value(state, 1), dialog_value(state, 2),
+                state, type_id, dialog_value(state, 1), dialog_value(state, 2),
                 dialog_value(state, 3), dialog_value(state, 4), &error);
             if (saved) {
                 close_shell_dialog(state);

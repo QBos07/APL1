@@ -52,6 +52,14 @@ typedef enum apl_tui_command_id {
     APL_TUI_COMMAND_ABOUT,
     APL_TUI_COMMAND_VERSION,
     APL_TUI_COMMAND_QUIT,
+    APL_TUI_COMMAND_SELECT_ROW,
+#define WINDOW(id, ...) APL_TUI_COMMAND_##id,
+#define MENU(id, ...) APL_TUI_COMMAND_##id,
+#define ALIAS_WINDOW(...)
+#include "tui/command_routes.def"
+#undef ALIAS_WINDOW
+#undef MENU
+#undef WINDOW
     APL_TUI_COMMAND_ID_COUNT,
 } apl_tui_command_id;
 
@@ -126,7 +134,7 @@ void apl_tui_command_help(const apl_tui_command_spec *spec, char *out, size_t ou
 void apl_tui_command_registry_help(char *out, size_t out_size);
 
 /** Write help for every command whose name starts with `prefix`, or the full
- *  registry when nothing matches or prefix is blank. */
+ *  registry when prefix is blank. */
 void apl_tui_command_match_help(const char *prefix, char *out, size_t out_size);
 
 /** Write a short usage/completion suggestion for `prefix`, or an empty string. */

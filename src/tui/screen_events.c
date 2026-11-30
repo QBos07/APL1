@@ -4,6 +4,8 @@
 
 #include "db/season_repository.h"
 
+static void line_value(char *out, size_t size, bool present, int value);
+
 static void open_summary_filter(shell_state *const state)
 {
     apl_tui_dialog_open_form(&state->dialog, "Recorded-value summary",
@@ -111,7 +113,7 @@ static bool prompt_outcome_conflict(shell_state *const state, const apl_outcome 
     state->outcome_conflict_index = index;
     state->outcome_conflict_batch = batch;
     if (!batch)
-        state->outcome_conflict_form = state->dialog;
+        state->outcome_entry_form = state->dialog;
     apl_tui_dialog_open_choice(
         &state->dialog, "Outcome already exists",
         "This driver already has an outcome in this session. Edit existing will use your "
@@ -141,7 +143,7 @@ void finish_outcome_conflict(shell_state *const state, const apl_tui_dialog_resu
         set_status(state, edit ? "Existing outcome selected; review and save the batch again."
                                : "Batch unchanged; staged values retained.");
     } else {
-        state->dialog = state->outcome_conflict_form;
+        state->dialog = state->outcome_entry_form;
         state->dialog_context = SHELL_DIALOG_CONTEXT_OUTCOME_FORM;
         if (edit) {
             state->dialog_record_id = state->outcome_conflict_id;
@@ -243,6 +245,86 @@ static bool parse_outcome_number(shell_state *const state, const unsigned field,
     return true;
 }
 
+static bool store_outcome(shell_state *const state, const apl_outcome *const input,
+                          apl_error *const error)
+{
+    apl_outcome saved = {};
+    apl_status status = apl_outcome_service_save(
+        state->app, input->id ? APL_OUTCOME_EDIT : APL_OUTCOME_CREATE, input, &saved, error);
+    if (status != APL_OK) {
+        if (status == APL_ERR_CONFLICT &&
+            prompt_outcome_conflict(state, input, false, state->list.selected))
+            return false;
+        apl_tui_dialog_set_field_error(&state->dialog, 0, apl_error_message(error));
+        return false;
+    }
+    apl_session_detail detail = {};
+    status = apl_session_detail_load(state->app, input->team_id, input->event_id, input->session_id,
+                                     &detail, error);
+    if (status == APL_OK) {
+        const size_t selected = state->list.selected;
+        apl_session_detail_free(&state->race_session_detail);
+        state->race_session_detail = detail;
+        apl_tui_list_set_count(&state->list, detail.row_count);
+        apl_tui_list_select(&state->list, selected);
+        set_status_success(state, input->id ? "Outcome corrected." : "Outcome recorded.");
+    } else {
+        set_status_warning(state, "Outcome saved, but the session could not be refreshed.");
+    }
+    return true;
+}
+
+static void format_outcome_review(const apl_outcome *const value, char *const out,
+                                  const size_t size)
+{
+    char start[32], finish[32], laps[32];
+    line_value(start, sizeof(start), value->has_start_position, value->start_position);
+    line_value(finish, sizeof(finish), value->has_finish_position, value->finish_position);
+    line_value(laps, sizeof(laps), value->has_laps, value->laps);
+    (void)snprintf(out, size, "Start: %s | Finish: %s | Laps: %s\nStatus: %s\nNotes: %s", start,
+                   finish, laps, value->has_status ? value->status : "not recorded",
+                   value->has_notes ? value->notes : "not recorded");
+}
+
+static void review_outcome_correction(shell_state *const state, const apl_outcome *const input,
+                                      apl_error *const error)
+{
+    apl_outcome existing = {};
+    if (apl_outcome_detail_get(state->app, input->team_id, input->id, &existing, error) != APL_OK) {
+        apl_tui_dialog_set_field_error(&state->dialog, 0, apl_error_message(error));
+        return;
+    }
+    char before[1536], after[1536];
+    format_outcome_review(&existing, before, sizeof(before));
+    format_outcome_review(input, after, sizeof(after));
+    char message[APL_TUI_DIALOG_MESSAGE_MAX];
+    const apl_session_outcome_row *const row =
+        &state->race_session_detail.rows[state->list.selected];
+    (void)snprintf(message, sizeof(message), "Team: %s | Driver: %s\nBefore: %s\nAfter: %s",
+                   state->active_team.name, row->driver.name, before, after);
+    state->pending_outcome = *input;
+    state->outcome_entry_form = state->dialog;
+    apl_tui_dialog_open_confirm(&state->dialog, "Review outcome correction", message);
+    state->dialog_context = SHELL_DIALOG_CONTEXT_OUTCOME_REVIEW;
+    set_status(state, "Page Up/Down scrolls the review. Confirm records the correction.");
+}
+
+void finish_outcome_review(shell_state *const state, const apl_tui_dialog_result result)
+{
+    if (result == APL_TUI_DIALOG_DISMISSED) {
+        close_shell_dialog(state);
+        set_status(state, "Outcome correction cancelled.");
+        return;
+    }
+    apl_error error;
+    apl_error_init(&error);
+    state->dialog = state->outcome_entry_form;
+    state->dialog_context = SHELL_DIALOG_CONTEXT_OUTCOME_FORM;
+    if (store_outcome(state, &state->pending_outcome, &error)) {
+        close_shell_dialog(state);
+    }
+}
+
 bool save_outcome_form(shell_state *const state, apl_error *const error)
 {
     apl_outcome input = {.id = state->dialog_record_id,
@@ -276,29 +358,11 @@ bool save_outcome_form(shell_state *const state, apl_error *const error)
         set_status(state, "Row staged, not saved. Press r to review the batch.");
         return true;
     }
-    apl_outcome saved = {};
-    apl_status status = apl_outcome_service_save(
-        state->app, input.id ? APL_OUTCOME_EDIT : APL_OUTCOME_CREATE, &input, &saved, error);
-    if (status != APL_OK) {
-        if (status == APL_ERR_CONFLICT &&
-            prompt_outcome_conflict(state, &input, false, state->list.selected))
-            return false;
-        apl_tui_dialog_set_field_error(&state->dialog, 0, apl_error_message(error));
+    if (input.id > 0) {
+        review_outcome_correction(state, &input, error);
         return false;
     }
-    apl_session_detail detail = {};
-    status = apl_session_detail_load(state->app, input.team_id, input.event_id, input.session_id,
-                                     &detail, error);
-    if (status == APL_OK) {
-        const size_t selected = state->list.selected;
-        apl_session_detail_free(&state->race_session_detail);
-        state->race_session_detail = detail;
-        apl_tui_list_set_count(&state->list, detail.row_count);
-        apl_tui_list_select(&state->list, selected);
-    } else {
-        set_status_warning(state, "Outcome saved, but the session could not be refreshed.");
-    }
-    return true;
+    return store_outcome(state, &input, error);
 }
 
 void open_event_form(shell_state *const state, const bool edit)
@@ -875,11 +939,13 @@ void handle_events_input(shell_state *const state, const uint32_t id)
         if (state->screen == SHELL_SCREEN_OUTCOME_HISTORY) {
             state->screen = SHELL_SCREEN_SESSION_DETAIL;
             apl_tui_list_set_count(&state->list, state->race_session_detail.row_count);
+            state->list.offset = state->outcome_return_offset;
             apl_tui_list_select(&state->list, state->outcome_return_index);
         } else if (state->screen == SHELL_SCREEN_SESSION_DETAIL) {
             clear_outcome_batch(state);
             state->screen = SHELL_SCREEN_EVENT_DETAIL;
             apl_tui_list_set_count(&state->list, state->race_event_detail.session_count);
+            state->list.offset = state->session_return_offset;
             apl_tui_list_select(&state->list, state->session_return_index);
         } else if (state->screen == SHELL_SCREEN_EVENT_DETAIL) {
             state->screen = SHELL_SCREEN_EVENT_LIST;
@@ -920,6 +986,7 @@ void handle_events_input(shell_state *const state, const uint32_t id)
             return;
         }
         state->session_return_index = state->list.selected;
+        state->session_return_offset = state->list.offset;
         apl_session_detail_free(&state->race_session_detail);
         state->race_session_detail = detail;
         state->screen = SHELL_SCREEN_SESSION_DETAIL;
@@ -941,6 +1008,7 @@ void handle_events_input(shell_state *const state, const uint32_t id)
             return;
         }
         state->outcome_return_index = state->list.selected;
+        state->outcome_return_offset = state->list.offset;
         apl_outcome_correction_free_list(state->outcome_corrections);
         state->outcome_corrections = history;
         state->outcome_correction_count = count;

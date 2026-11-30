@@ -12,7 +12,6 @@
 
 #include "app/car_service.h"
 #include "app/driver_service.h"
-#include "app/membership_service.h"
 #include "app/project_service.h"
 #include "app/season_service.h"
 #include "app/team_service.h"
@@ -43,6 +42,8 @@ void set_section(shell_state *const state, const apl_tui_section section)
     if (state->section == APL_TUI_SECTION_EVENTS)
         clear_outcome_batch(state);
     state->project_return_pending = false;
+    state->parts_return_pending = false;
+    state->part_unit_return_to_fitment = false;
     const apl_tui_section previous = state->section;
     shell_save_view_state(state, previous);
     state->section = section;
@@ -108,7 +109,7 @@ void switch_section(shell_state *const state, const bool forward)
                                : apl_tui_section_previous(state->section));
 }
 
-static void handle_menu_action(shell_state *const state, const apl_tui_menu_action action)
+void handle_menu_action(shell_state *const state, const apl_tui_menu_action action)
 {
     switch (action) {
     case APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE:
@@ -129,7 +130,9 @@ static void handle_menu_action(shell_state *const state, const apl_tui_menu_acti
     case APL_TUI_MENU_ACTION_OPEN_SEASONS: {
         apl_error error;
         apl_error_init(&error);
-        state->section = APL_TUI_SECTION_TEAMS;
+        if (state->section != APL_TUI_SECTION_TEAMS) {
+            set_section(state, APL_TUI_SECTION_TEAMS);
+        }
         state->screen = SHELL_SCREEN_SEASON_LIST;
         if (load_seasons(state, 0, &error) != APL_OK) {
             show_error_dialog(state, &error);
@@ -142,7 +145,9 @@ static void handle_menu_action(shell_state *const state, const apl_tui_menu_acti
     case APL_TUI_MENU_ACTION_OPEN_CARS: {
         apl_error error;
         apl_error_init(&error);
-        state->section = APL_TUI_SECTION_TEAMS;
+        if (state->section != APL_TUI_SECTION_TEAMS) {
+            set_section(state, APL_TUI_SECTION_TEAMS);
+        }
         state->screen = SHELL_SCREEN_CAR_LIST;
         if (load_cars(state, 0, &error) != APL_OK) {
             show_error_dialog(state, &error);
@@ -160,7 +165,10 @@ static void handle_menu_action(shell_state *const state, const apl_tui_menu_acti
     case APL_TUI_MENU_ACTION_OPEN_BUDGETS: {
         apl_error error;
         apl_error_init(&error);
-        state->section = APL_TUI_SECTION_MONEY;
+        if (state->section != APL_TUI_SECTION_MONEY) {
+            set_section(state, APL_TUI_SECTION_MONEY);
+        }
+        state->budget_project_filter = 0;
         state->screen = SHELL_SCREEN_BUDGET_LIST;
         if (load_budget_report(state, &error) != APL_OK) {
             show_error_dialog(state, &error);
@@ -519,14 +527,14 @@ static void draw_placeholder(shell_state *const state)
  * into an unreadable paragraph. Each logical line is wrapped independently so
  * headings and grouped entries stay on their own rows. */
 static int draw_dialog_block(struct ncplane *const plane, const int row, const int col,
-                             const unsigned width, const char *const text)
+                             const int limit, const unsigned width, const char *const text)
 {
     if (plane == nullptr || text == nullptr || width == 0) {
         return 0;
     }
     int current = row;
     const char *cursor = text;
-    while (*cursor != '\0') {
+    while (*cursor != '\0' && current < limit) {
         const char *const newline = strchr(cursor, '\n');
         size_t length = (newline != nullptr) ? (size_t)(newline - cursor) : strlen(cursor);
         if (length > 0) {
@@ -649,7 +657,8 @@ static void draw_dialog(shell_state *const state)
         break;
     }
     case APL_TUI_DIALOG_CONFIRM: {
-        (void)draw_dialog_block(overlay, 2, 2, cols > 4 ? cols - 4 : cols, state->dialog.message);
+        (void)draw_dialog_block(overlay, 2, 2, button_row, cols - 4,
+                                apl_tui_dialog_visible_message(&state->dialog));
         apl_tui_theme_apply(&state->theme, overlay,
                             state->dialog.focus == 0 ? APL_TUI_ROLE_SELECTION
                                                      : APL_TUI_ROLE_DIALOG);
@@ -661,9 +670,13 @@ static void draw_dialog(shell_state *const state)
         break;
     }
     case APL_TUI_DIALOG_ERROR: {
-        (void)draw_dialog_block(overlay, 2, 2, cols > 4 ? cols - 4 : cols, state->dialog.message);
+        (void)draw_dialog_block(overlay, 2, 2, button_row, cols - 4,
+                                apl_tui_dialog_visible_message(&state->dialog));
         apl_tui_theme_apply(&state->theme, overlay, APL_TUI_ROLE_SELECTION);
         apl_tui_frame_draw_text(overlay, button_row, 2, "[ OK ]");
+        if (strchr(state->dialog.message, '\n') != nullptr) {
+            apl_tui_frame_draw_text(overlay, button_row, 12, "Up/Down scroll");
+        }
         break;
     }
     case APL_TUI_DIALOG_NONE:
@@ -884,29 +897,13 @@ static void copy_pending_membership_values(shell_state *const state,
 static bool command_open_membership_end(shell_state *const state, const int64_t driver_id,
                                         const char *const proposed_end, apl_error *const error)
 {
-    apl_membership *memberships = nullptr;
-    size_t count = 0;
-    if (apl_membership_service_list_for_driver(state->app, driver_id, &memberships, &count,
-                                               error) != APL_OK) {
+    apl_driver driver = {};
+    if (apl_driver_service_get(state->app, driver_id, &driver, error) != APL_OK) {
         return false;
     }
-    int64_t membership_id = 0;
-    char start_date[APL_REFERENCE_DATE_MAX] = "";
-    for (size_t index = count; index > 0; --index) {
-        if (memberships[index - 1].end_date[0] == '\0') {
-            membership_id = memberships[index - 1].id;
-            (void)snprintf(start_date, sizeof(start_date), "%s", memberships[index - 1].start_date);
-            break;
-        }
-    }
-    apl_membership_service_free_list(memberships);
-    if (membership_id == 0) {
-        apl_error_set(error, APL_ERR_NOT_FOUND,
-                      "that driver has no current membership period to end");
-        return false;
-    }
-    open_membership_end_dialog(state, membership_id, start_date, proposed_end);
-    return true;
+    open_person_detail(state, driver);
+    return apl_tui_dialog_active(&state->dialog) ||
+           open_current_membership_end(state, proposed_end, error);
 }
 
 /** Resolve a driver by id/name/unique prefix. Returns true when the command was
@@ -982,37 +979,7 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
             return true;
         }
         if (mode == 2 || mode == 4) {
-            copy_pending_membership_values(state, action);
-            if (mode == 2) {
-                return command_open_membership_end(state, driver_id, state->pending_end, error);
-            }
-            apl_driver driver = {};
-            if (apl_driver_service_get(state->app, driver_id, &driver, error) != APL_OK) {
-                return false;
-            }
-            state->driver_detail = driver;
-            state->section = APL_TUI_SECTION_PEOPLE;
-            apl_membership *memberships = nullptr;
-            size_t membership_count = 0;
-            if (apl_membership_service_list_for_driver(state->app, driver_id, &memberships,
-                                                       &membership_count, error) != APL_OK) {
-                return false;
-            }
-            int64_t membership_id = 0;
-            for (size_t index = membership_count; index > 0; --index) {
-                if (memberships[index - 1].end_date[0] == '\0') {
-                    membership_id = memberships[index - 1].id;
-                    break;
-                }
-            }
-            apl_membership_service_free_list(memberships);
-            if (membership_id == 0) {
-                apl_error_set(error, APL_ERR_NOT_FOUND,
-                              "that driver has no current membership period to end");
-                return false;
-            }
-            state->dialog_record_id = membership_id;
-            return perform_membership_end(state, action->end, error);
+            return command_open_membership_end(state, driver_id, action->end, error);
         }
         apl_driver driver = {};
         if (apl_driver_service_get(state->app, driver_id, &driver, error) != APL_OK) {
@@ -1159,11 +1126,16 @@ static void execute_command_line(shell_state *const state)
     (void)snprintf(line, sizeof(line), "%s", state->command_line.text);
     apl_tui_command_line_add_history(&state->command_line, line);
     close_command_line(state);
+    execute_shell_command(state, line);
+}
 
+void execute_shell_command(shell_state *const state, const char *const line)
+{
     const apl_tui_command_parse_result parsed = apl_tui_command_parse(line);
     if (parsed.status == APL_TUI_COMMAND_EMPTY) {
         return;
     }
+    apl_tui_status_clear_message(&state->status);
 
     if (parsed.status == APL_TUI_COMMAND_INCOMPLETE && parsed.spec != nullptr &&
         parsed.spec->id == APL_TUI_COMMAND_TEAM_CREATE) {
@@ -1184,6 +1156,9 @@ static void execute_command_line(shell_state *const state)
         show_info_dialog(state, "Command error", message);
         return;
     }
+    if (dispatch_window_command(state, &parsed)) {
+        return;
+    }
 
     apl_error error;
     apl_error_init(&error);
@@ -1196,14 +1171,16 @@ static void execute_command_line(shell_state *const state)
 
     switch (action.kind) {
     case APL_TUI_ACTION_SWITCH_SECTION:
+        if (parsed.request.id == APL_TUI_COMMAND_OVERVIEW) {
+            handle_menu_action(state, APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE);
+            return;
+        }
         set_section(state, action.section);
         set_status(state, "View: %s", apl_tui_section_label(action.section));
         apl_tui_focus_set(&state->focus, APL_TUI_FOCUS_BODY);
         return;
     case APL_TUI_ACTION_OVERVIEW_ALL:
-        set_section(state, APL_TUI_SECTION_OVERVIEW);
-        set_status(state, "All-teams overview is not implemented in this phase.");
-        apl_tui_focus_set(&state->focus, APL_TUI_FOCUS_BODY);
+        handle_menu_action(state, APL_TUI_MENU_ACTION_OVERVIEW_ALL);
         return;
     case APL_TUI_ACTION_OPEN_TEAM_LIST:
         set_section(state, APL_TUI_SECTION_TEAMS);
@@ -1321,6 +1298,12 @@ static void execute_command_line(shell_state *const state)
             }
             return;
         }
+        if (state->screen == SHELL_SCREEN_PERSON_DETAIL) {
+            open_membership_add_dialog(state, state->driver_detail.id, state->pending_start,
+                                       state->pending_end, state->pending_role,
+                                       state->pending_notes);
+            return;
+        }
         apl_driver *drivers = nullptr;
         size_t count = 0;
         if (apl_driver_service_list_for_team(state->app, active_team_id(state), false, &drivers,
@@ -1368,6 +1351,12 @@ static void execute_command_line(shell_state *const state)
             }
             return;
         }
+        if (state->screen == SHELL_SCREEN_PERSON_DETAIL) {
+            if (!open_current_membership_end(state, state->pending_end, &error)) {
+                show_error_dialog(state, &error);
+            }
+            return;
+        }
         apl_driver *drivers = nullptr;
         size_t count = 0;
         if (apl_driver_service_list_for_team(state->app, active_team_id(state), false, &drivers,
@@ -1404,14 +1393,7 @@ static void execute_command_line(shell_state *const state)
         }
         return;
     case APL_TUI_ACTION_OPEN_SEASON_LIST:
-        state->section = APL_TUI_SECTION_TEAMS;
-        state->screen = SHELL_SCREEN_SEASON_LIST;
-        if (load_seasons(state, 0, &error) != APL_OK) {
-            show_error_dialog(state, &error);
-        } else {
-            sync_status_context(state);
-            set_status(state, "Seasons/periods for the active team.");
-        }
+        handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_SEASONS);
         return;
     case APL_TUI_ACTION_OPEN_SEASON_CREATE_FORM:
         if (active_team_id(state) == 0) {
@@ -1443,14 +1425,7 @@ static void execute_command_line(shell_state *const state)
         }
         return;
     case APL_TUI_ACTION_OPEN_CAR_LIST:
-        state->section = APL_TUI_SECTION_TEAMS;
-        state->screen = SHELL_SCREEN_CAR_LIST;
-        if (load_cars(state, 0, &error) != APL_OK) {
-            show_error_dialog(state, &error);
-        } else {
-            sync_status_context(state);
-            set_status(state, "Cars/chassis for the active team.");
-        }
+        handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_CARS);
         return;
     case APL_TUI_ACTION_OPEN_CAR_CREATE_FORM:
         if (active_team_id(state) == 0) {
@@ -1481,12 +1456,8 @@ static void execute_command_line(shell_state *const state)
         }
         return;
     case APL_TUI_ACTION_OPEN_PROJECT_LIST:
-        state->section = APL_TUI_SECTION_DEVELOPMENT;
-        state->screen = SHELL_SCREEN_PROJECT_LIST;
-        if (load_projects(state, 0, &error) != APL_OK) {
-            show_error_dialog(state, &error);
-        } else {
-            sync_status_context(state);
+        set_section(state, APL_TUI_SECTION_DEVELOPMENT);
+        if (!apl_tui_dialog_active(&state->dialog)) {
             set_status(state, "Projects for the active team.");
         }
         return;
@@ -1532,11 +1503,8 @@ static void execute_command_line(shell_state *const state)
             show_error_dialog(state, &error);
             return;
         }
-        if (state->project_detail.meta.archived) {
-            set_status_warning(state, "Archived projects are read-only in this view.");
-            return;
-        }
-        open_project_dialog(state, true);
+        handle_project_detail_input(state, 'e');
+        apply_command_form(state, &parsed);
         return;
     case APL_TUI_ACTION_ARCHIVE_PROJECT_TARGET:
         if (active_team_id(state) == 0) {
@@ -1548,16 +1516,7 @@ static void execute_command_line(shell_state *const state)
             show_error_dialog(state, &error);
             return;
         }
-        if (state->project_detail.meta.archived) {
-            set_status_warning(state, "This project is already archived.");
-            return;
-        }
-        state->pending = SHELL_PENDING_ARCHIVE_PROJECT;
-        state->pending_record_id = state->project_detail.id;
-        apl_tui_dialog_open_confirm(&state->dialog, "Archive project?",
-                                    "The project and its timeline remain readable. No records "
-                                    "are deleted and no completion date is invented.");
-        apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
+        handle_project_detail_input(state, 'x');
         return;
     case APL_TUI_ACTION_OPEN_PROJECT_LOG_FORM:
         if (active_team_id(state) == 0) {
@@ -1600,51 +1559,11 @@ static void execute_command_line(shell_state *const state)
         }
         return;
     case APL_TUI_ACTION_OPEN_BUDGET_LIST:
-        state->section = APL_TUI_SECTION_MONEY;
-        state->screen = SHELL_SCREEN_BUDGET_LIST;
-        if (load_budget_report(state, &error) != APL_OK) {
-            show_error_dialog(state, &error);
-        } else {
-            sync_status_context(state);
-            set_status(state, "Budget report for the active team.");
-        }
+        handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_BUDGETS);
         return;
     case APL_TUI_ACTION_OPEN_BUDGET_CREATE_FORM:
-        open_budget_form(state, false);
-        return;
     case APL_TUI_ACTION_ARCHIVE_BUDGET_SELECTED:
-        if (state->section != APL_TUI_SECTION_MONEY || state->screen != SHELL_SCREEN_BUDGET_LIST) {
-            state->section = APL_TUI_SECTION_MONEY;
-            state->screen = SHELL_SCREEN_BUDGET_LIST;
-            if (load_budget_report(state, &error) != APL_OK) {
-                show_error_dialog(state, &error);
-                return;
-            }
-            sync_status_context(state);
-            set_status(state, "Select a budget plan, then run :budget archive again.");
-            return;
-        }
-        if (state->budget_row_count == 0 || state->list.selected >= state->budget_row_count) {
-            set_status_warning(state, "Select a budget plan to archive.");
-            return;
-        }
-        {
-            const apl_budget_report_row *const row = &state->budget_rows[state->list.selected];
-            if (row->plan_id <= 0) {
-                set_status_warning(state, "Only an entered budget plan can be archived.");
-                return;
-            }
-            if (row->archived) {
-                set_status_warning(state, "This budget plan is already archived.");
-                return;
-            }
-            state->pending = SHELL_PENDING_ARCHIVE_BUDGET;
-            state->pending_record_id = row->plan_id;
-            apl_tui_dialog_open_confirm(&state->dialog, "Archive budget plan?",
-                                        "The plan remains readable through history but no longer "
-                                        "counts as a plan in reports. No ledger entry is changed.");
-            apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
-        }
+        /* Handled by the window command registry. */
         return;
     case APL_TUI_ACTION_OPEN_HELP: {
         char help[APL_TUI_COMMAND_HELP_MAX];
@@ -1724,11 +1643,18 @@ static void handle_command_line_input(shell_state *const state, const ncinput *c
 static void handle_dialog_mouse(shell_state *const state, const ncinput *const input)
 {
     const apl_tui_layout *const layout = apl_tui_frame_layout(&state->frame);
-    if (layout == nullptr || input->id != NCKEY_BUTTON1) {
+    if (layout == nullptr) {
         return;
     }
     const apl_tui_rect overlay = layout->overlay;
     if (!point_in_rect(overlay, input->y, input->x)) {
+        return;
+    }
+    if (input->id == NCKEY_SCROLL_UP || input->id == NCKEY_SCROLL_DOWN) {
+        handle_dialog_input(state, input);
+        return;
+    }
+    if (input->id != NCKEY_BUTTON1) {
         return;
     }
     const unsigned local_row = (unsigned)(input->y - (int)overlay.y);
@@ -2175,7 +2101,8 @@ static void handle_mouse(shell_state *const state, const ncinput *const input)
         return;
     }
     if (state->section == APL_TUI_SECTION_PARTS) {
-        if (state->screen == SHELL_SCREEN_PART_TYPE_LIST ||
+        if (state->screen == SHELL_SCREEN_PARTS_FITMENT ||
+            state->screen == SHELL_SCREEN_PART_TYPE_LIST ||
             state->screen == SHELL_SCREEN_PART_UNIT_LIST) {
             handle_list_mouse(state, input);
         }
@@ -2219,22 +2146,8 @@ static void open_current_list_record(shell_state *const state)
             }
         } else if (state->screen == SHELL_SCREEN_PART_UNIT_LIST) {
             open_selected_part_unit(state);
-        } else if (state->screen == SHELL_SCREEN_PARTS_FITMENT &&
-                   state->list.selected < state->fitment_count) {
-            const int64_t unit_id = state->fitment_rows[state->list.selected].unit_id;
-            if (unit_id <= 0) {
-                set_status(state, "No part is fitted at this position in recorded history.");
-                return;
-            }
-            apl_part_unit unit = {};
-            apl_error error;
-            apl_error_init(&error);
-            if (apl_part_unit_service_get(state->app, active_team_id(state), unit_id, &unit,
-                                          &error) == APL_OK) {
-                open_part_unit_detail(state, unit);
-            } else {
-                show_error_dialog(state, &error);
-            }
+        } else if (state->screen == SHELL_SCREEN_PARTS_FITMENT) {
+            handle_parts_fitment_input(state, NCKEY_ENTER);
         }
     } else if (state->screen == SHELL_SCREEN_SEASON_LIST) {
         open_selected_season(state);
@@ -2455,6 +2368,11 @@ static void handle_input(shell_state *const state, const ncinput *const input)
         apl_tui_focus_cycle(&state->focus, ncinput_shift_p(input) ? -1 : 1);
         return;
     }
+    handle_body_input(state, id);
+}
+
+void handle_body_input(shell_state *const state, const uint32_t id)
+{
     if (state->section == APL_TUI_SECTION_PEOPLE) {
         if (state->screen == SHELL_SCREEN_PERSON_DETAIL) {
             handle_person_detail_input(state, id);

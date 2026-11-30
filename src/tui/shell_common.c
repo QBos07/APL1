@@ -80,22 +80,6 @@ bool active_status_has_team(const apl_active_team_status status)
     return status == APL_ACTIVE_TEAM_ACTIVE || status == APL_ACTIVE_TEAM_FALLBACK;
 }
 
-size_t non_archived_count(const shell_state *const state)
-{
-    size_t count = 0;
-    for (size_t index = 0; index < state->team_count; ++index) {
-        if (!state->teams[index].meta.archived) {
-            ++count;
-        }
-    }
-    return count;
-}
-
-bool can_archive_team(const shell_state *const state, const apl_team *const team)
-{
-    return team != nullptr && !team->meta.archived && non_archived_count(state) > 1;
-}
-
 unsigned form_error_field(const apl_error *const error)
 {
     return (apl_error_field_id(error) == APL_FIELD_NOTES) ? 1 : 0;
@@ -210,7 +194,12 @@ apl_status refresh_active(shell_state *const state, apl_error *const error)
         apl_team_service_active(state->app, &state->active_team, &state->active_status, error);
     if (status == APL_OK) {
         if (active_team_id(state) != previous_team) {
+            free_reference_lists(state);
             state->event_filter.season_id = 0;
+            state->project_season_filter = 0;
+            state->part_unit_type_filter = 0;
+            state->parts_car_filter = 0;
+            state->budget_project_filter = 0;
         }
         if (active_status_has_team(state->active_status)) {
             apl_tui_status_set_team(&state->status, state->active_team.name);

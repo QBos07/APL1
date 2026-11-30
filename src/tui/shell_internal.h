@@ -137,6 +137,7 @@ typedef enum shell_dialog_context {
     SHELL_DIALOG_CONTEXT_SESSION_CREATE,
     SHELL_DIALOG_CONTEXT_SESSION_EDIT,
     SHELL_DIALOG_CONTEXT_OUTCOME_FORM,
+    SHELL_DIALOG_CONTEXT_OUTCOME_REVIEW,
     SHELL_DIALOG_CONTEXT_OUTCOME_SUMMARY,
     SHELL_DIALOG_CONTEXT_OUTCOME_CONFLICT,
 } shell_dialog_context;
@@ -170,14 +171,17 @@ typedef struct shell_state {
     apl_session_detail race_session_detail;
     apl_outcome_correction *outcome_corrections;
     size_t outcome_correction_count;
-    size_t event_return_index, event_return_offset, session_return_index, outcome_return_index;
+    size_t event_return_index, event_return_offset;
+    size_t session_return_index, session_return_offset;
+    size_t outcome_return_index, outcome_return_offset;
     size_t outcome_history_offset;
     bool outcome_history_after;
     apl_outcome_batch_row *outcome_batch;
     bool *outcome_batch_selected;
     size_t outcome_batch_size, outcome_batch_count;
     bool outcome_batch_active;
-    apl_tui_dialog outcome_conflict_form;
+    apl_tui_dialog outcome_entry_form;
+    apl_outcome pending_outcome;
     int64_t outcome_conflict_id;
     size_t outcome_conflict_index;
     bool outcome_conflict_batch;
@@ -306,6 +310,8 @@ typedef struct shell_state {
     int64_t dialog_car_id;
     bool parts_return_pending;
     int64_t parts_return_unit_id;
+    bool part_unit_return_to_fitment;
+    size_t fitment_return_index, fitment_return_offset;
     bool include_archived_part_types;
     bool include_archived_part_units;
     char part_type_category_filter[APL_PART_TYPE_CATEGORY_MAX];
@@ -342,6 +348,11 @@ typedef struct shell_state {
 
 void handle_dialog_input(shell_state *state, const ncinput *input);
 void set_section(shell_state *state, apl_tui_section section);
+void handle_menu_action(shell_state *state, apl_tui_menu_action action);
+void handle_body_input(shell_state *state, uint32_t id);
+bool dispatch_window_command(shell_state *state, const apl_tui_command_parse_result *parsed);
+void apply_command_form(shell_state *state, const apl_tui_command_parse_result *parsed);
+void execute_shell_command(shell_state *state, const char *line);
 void format_history_identity(const apl_activity_event *event, char *out, size_t out_size);
 const char *history_empty_message(const shell_state *state);
 typedef enum history_change_visibility {
@@ -368,8 +379,6 @@ void set_status_from_error(shell_state *state, const char *context, const apl_er
 size_t find_team_index(const shell_state *state, int64_t id);
 const apl_team *selected_team(const shell_state *state);
 bool active_status_has_team(apl_active_team_status status);
-size_t non_archived_count(const shell_state *state);
-bool can_archive_team(const shell_state *state, const apl_team *team);
 unsigned form_error_field(const apl_error *error);
 unsigned reference_form_error_field(shell_dialog_context context, const apl_error *error);
 unsigned money_form_error_field(const apl_error *error);
@@ -392,6 +401,7 @@ void open_session_form(shell_state *state, bool edit);
 bool save_event_form(shell_state *state, apl_error *error);
 void open_outcome_form(shell_state *state);
 bool save_outcome_form(shell_state *state, apl_error *error);
+void finish_outcome_review(shell_state *state, apl_tui_dialog_result result);
 bool show_outcome_summary(shell_state *state, apl_error *error);
 void clear_outcome_batch(shell_state *state);
 void finish_outcome_conflict(shell_state *state, apl_tui_dialog_result result);
@@ -441,6 +451,7 @@ void perform_driver_archive(shell_state *state, int64_t id, apl_error *error);
 bool perform_membership_add(shell_state *state, const char *start_date, const char *end_date,
                             const char *role, const char *notes, apl_error *error);
 bool perform_membership_end(shell_state *state, const char *end_date, apl_error *error);
+bool open_current_membership_end(shell_state *state, const char *end, apl_error *error);
 void open_person_detail(shell_state *state, apl_driver driver);
 void finish_driver_picker(shell_state *state, apl_tui_dialog_result result);
 void open_driver_choice(shell_state *state, apl_driver *drivers, size_t count, int mode);

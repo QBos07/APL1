@@ -108,6 +108,21 @@ void open_membership_end_dialog(shell_state *const state, const int64_t membersh
     set_status(state, "Tab moves fields. Enter ends the period; Esc writes nothing.");
 }
 
+bool open_current_membership_end(shell_state *const state, const char *const end,
+                                 apl_error *const error)
+{
+    const int64_t team_id = active_team_id(state);
+    for (size_t index = state->membership_count; index > 0; --index) {
+        const apl_membership *const period = &state->memberships[index - 1];
+        if (period->team_id == team_id && period->end_date[0] == '\0') {
+            open_membership_end_dialog(state, period->id, period->start_date, end);
+            return true;
+        }
+    }
+    apl_error_set(error, APL_ERR_NOT_FOUND, "No current membership for the active team to end.");
+    return false;
+}
+
 bool perform_driver_create(shell_state *const state, const char *const name,
                            const char *const short_name, const char *const notes,
                            apl_error *const error)
@@ -173,6 +188,10 @@ bool perform_membership_add(shell_state *const state, const char *const start_da
                             const char *const end_date, const char *const role,
                             const char *const notes, apl_error *const error)
 {
+    apl_driver driver = {};
+    if (apl_driver_service_get(state->app, state->dialog_driver_id, &driver, error) != APL_OK) {
+        return false;
+    }
     apl_membership created = {};
     const apl_status status =
         apl_membership_service_create(state->app, active_team_id(state), state->dialog_driver_id,
@@ -191,6 +210,7 @@ bool perform_membership_add(shell_state *const state, const char *const start_da
     }
     state->section = APL_TUI_SECTION_PEOPLE;
     state->screen = SHELL_SCREEN_PERSON_DETAIL;
+    state->driver_detail = driver;
     sync_status_context(state);
     set_status_success(state, "Membership added starting %s.", created.start_date);
     return true;
@@ -250,31 +270,18 @@ void finish_driver_picker(shell_state *const state, const apl_tui_dialog_result 
         return;
     }
     if (mode == 2) {
-        apl_membership *memberships = nullptr;
-        size_t count = 0;
         apl_error error;
         apl_error_init(&error);
-        if (apl_membership_service_list_for_driver(state->app, driver_id, &memberships, &count,
-                                                   &error) != APL_OK) {
+        apl_driver driver = {};
+        if (apl_driver_service_get(state->app, driver_id, &driver, &error) != APL_OK) {
             show_error_dialog(state, &error);
             return;
         }
-        int64_t membership_id = 0;
-        char start_date[APL_REFERENCE_DATE_MAX] = "";
-        for (size_t index = count; index > 0; --index) {
-            if (memberships[index - 1].end_date[0] == '\0') {
-                membership_id = memberships[index - 1].id;
-                (void)snprintf(start_date, sizeof(start_date), "%s",
-                               memberships[index - 1].start_date);
-                break;
-            }
+        open_person_detail(state, driver);
+        if (!apl_tui_dialog_active(&state->dialog) &&
+            !open_current_membership_end(state, state->pending_end, &error)) {
+            show_error_dialog(state, &error);
         }
-        apl_membership_service_free_list(memberships);
-        if (membership_id == 0) {
-            set_status_warning(state, "That driver has no current membership period to end.");
-            return;
-        }
-        open_membership_end_dialog(state, membership_id, start_date, state->pending_end);
         return;
     }
 
@@ -542,27 +549,11 @@ void handle_person_detail_input(shell_state *const state, const uint32_t id)
         open_membership_add_dialog(state, state->driver_detail.id, "", "", "", "");
         return;
     case 'd':
-    case 'D': {
-        int64_t membership_id = 0;
-        char start_date[APL_REFERENCE_DATE_MAX] = "";
-        char end_date[APL_REFERENCE_DATE_MAX] = "";
-        for (size_t index = state->membership_count; index > 0; --index) {
-            if (state->memberships[index - 1].end_date[0] == '\0') {
-                membership_id = state->memberships[index - 1].id;
-                (void)snprintf(start_date, sizeof(start_date), "%s",
-                               state->memberships[index - 1].start_date);
-                (void)snprintf(end_date, sizeof(end_date), "%s",
-                               state->memberships[index - 1].end_date);
-                break;
-            }
-        }
-        if (membership_id == 0) {
-            set_status_warning(state, "No current membership period can be ended.");
-        } else {
-            open_membership_end_dialog(state, membership_id, start_date, end_date);
+    case 'D':
+        if (!open_current_membership_end(state, "", &error)) {
+            set_status_warning(state, "%s", apl_error_message(&error));
         }
         return;
-    }
     case 'e':
     case 'E':
         if (state->driver_detail.meta.archived) {
