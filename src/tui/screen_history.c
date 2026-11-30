@@ -1,5 +1,7 @@
 #include "tui/shell_internal.h"
 
+#include "tui/record_route.h"
+
 const char *history_entity_filter_name(const unsigned index)
 {
     static const apl_record_kind KINDS[] = {
@@ -487,15 +489,10 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         return APL_ERR_INVALID_ARGUMENT;
     }
     const apl_record_kind kind = apl_record_kind_from_code(event->entity_type);
+    const apl_tui_section section = apl_tui_record_section(kind);
     const int64_t id = event->entity_id;
     const int64_t team_id = active_team_id(state);
-    if (kind != APL_RECORD_TEAM && kind != APL_RECORD_LEDGER_ENTRY && kind != APL_RECORD_PROJECT &&
-        kind != APL_RECORD_SEASON && kind != APL_RECORD_CAR && kind != APL_RECORD_DRIVER &&
-        kind != APL_RECORD_MEMBERSHIP && kind != APL_RECORD_PART_TYPE &&
-        kind != APL_RECORD_PART_UNIT && kind != APL_RECORD_LIFECYCLE_EVENT &&
-        kind != APL_RECORD_PROJECT_UPDATE && kind != APL_RECORD_BUDGET_PLAN &&
-        kind != APL_RECORD_EVENT && kind != APL_RECORD_SESSION &&
-        kind != APL_RECORD_DRIVER_OUTCOME) {
+    if (section == APL_TUI_SECTION_SETTINGS || section == APL_TUI_SECTION_HISTORY) {
         apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
                       "Opening this record type from history is not supported yet.");
         return APL_ERR_INVALID_ARGUMENT;
@@ -556,7 +553,7 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
                 return APL_ERR_NOT_FOUND;
             }
         }
-        set_section(state, APL_TUI_SECTION_EVENTS);
+        set_section(state, section);
         apl_session_detail_free(&state->race_session_detail);
         state->race_session_detail = detail;
         state->screen = SHELL_SCREEN_SESSION_DETAIL;
@@ -568,7 +565,7 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_EVENTS);
+        set_section(state, section);
         apl_event_detail_free(&state->race_event_detail);
         state->race_event_detail = detail;
         state->screen = SHELL_SCREEN_EVENT_DETAIL;
@@ -580,7 +577,7 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_TEAMS);
+        set_section(state, section);
         state->detail = team;
         state->screen = SHELL_SCREEN_TEAM_DETAIL;
     } else if (kind == APL_RECORD_DRIVER || kind == APL_RECORD_MEMBERSHIP) {
@@ -602,7 +599,7 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_PEOPLE);
+        set_section(state, section);
         state->driver_detail = driver;
         state->screen = SHELL_SCREEN_PERSON_DETAIL;
     } else if (kind == APL_RECORD_SEASON) {
@@ -611,7 +608,7 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_TEAMS);
+        set_section(state, section);
         state->season_detail = season;
         state->screen = SHELL_SCREEN_SEASON_DETAIL;
     } else if (kind == APL_RECORD_CAR) {
@@ -620,7 +617,7 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_TEAMS);
+        set_section(state, section);
         state->car_detail = car;
         state->screen = SHELL_SCREEN_CAR_DETAIL;
     } else if (kind == APL_RECORD_PART_TYPE) {
@@ -629,7 +626,7 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_PARTS);
+        set_section(state, section);
         state->part_type_detail = type;
         state->screen = SHELL_SCREEN_PART_TYPE_DETAIL;
     } else if (kind == APL_RECORD_PART_UNIT || kind == APL_RECORD_LIFECYCLE_EVENT) {
@@ -653,7 +650,7 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_PARTS);
+        set_section(state, section);
         status = load_part_unit_detail(state, unit_id, error);
         if (status != APL_OK) {
             set_section(state, APL_TUI_SECTION_HISTORY);
@@ -678,10 +675,10 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_MONEY);
+        set_section(state, section);
         state->entry_detail = entry;
         state->screen = SHELL_SCREEN_MONEY_DETAIL;
-    } else {
+    } else if (kind == APL_RECORD_PROJECT || kind == APL_RECORD_PROJECT_UPDATE) {
         int64_t project_id = id;
         if (kind == APL_RECORD_PROJECT_UPDATE) {
             apl_project_update update = {};
@@ -698,13 +695,17 @@ apl_status open_history_record(shell_state *const state, const apl_activity_even
         if (status != APL_OK) {
             return status;
         }
-        set_section(state, APL_TUI_SECTION_DEVELOPMENT);
+        set_section(state, section);
         status = load_project_detail(state, project_id, error);
         if (status != APL_OK) {
             set_section(state, APL_TUI_SECTION_HISTORY);
             return status;
         }
         state->screen = SHELL_SCREEN_PROJECT_DETAIL;
+    } else {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
+                      "Opening this record type from history is not supported yet.");
+        return APL_ERR_INVALID_ARGUMENT;
     }
     state->history_return_pending = true;
     set_status(state, "Record from history. Esc returns to history.");

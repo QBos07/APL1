@@ -1,6 +1,7 @@
 # ARCH-05 — Record kinds and cross-feature links
 
-**Status:** Partially implemented  
+**Status:** Implemented
+
 **Target:** Before work items 5.5, 6.7, and 8.1
 
 ## Goal
@@ -37,7 +38,9 @@ without losing referential integrity.
 - [x] Audit events use stable record-kind codes instead of scattered literals.
 - [x] Unknown/missing codes resolve to `APL_RECORD_NONE`.
 - [x] Existing history filters and audit tests still pass.
-- [ ] Phase 8 global history can route a row to its record.
+- [x] Global History and `:history open` use the same record-kind routing.
+       The shell controller tests cover supported kinds, missing targets,
+       team scope, and the return to filtered history.
 - [x] Project-linked transactions are counted once in ledger/project reports (5.5).
 - [x] Replacement-linked transactions are counted once in ledger/parts reports (6.7).
 

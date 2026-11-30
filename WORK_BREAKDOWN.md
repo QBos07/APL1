@@ -198,13 +198,13 @@ These work items support multiple product phases and are tracked separately from
 - [x] **ARCH-02 Shared array-growth and overflow checks.** Required for new repository list operations, including 4.3. [Work item](work-items/architecture-hardening/ARCH-02-database-growth-overflow.md)
 - [x] **ARCH-03 Structured field validation.** Required for money validation in 4.4 and reusable by later feature forms. [Work item](work-items/architecture-hardening/ARCH-03-structured-field-validation.md)
 - [x] **ARCH-04 Shared record metadata.** Required before the Phase 5 project schema in 5.1. [Work item](work-items/architecture-hardening/ARCH-04-record-metadata-composition.md)
-- [ ] **ARCH-05 Record kinds and cross-feature links.** Register project/update record kinds before audited writes (5.2/5.4); confirm explicit transaction-to-project and part-to-transaction links before 5.5/6.7; finish record-opening routes by 8.1. [Work item](work-items/architecture-hardening/ARCH-05-record-kinds-and-links.md)
+- [x] **ARCH-05 Record kinds and cross-feature links.** Register project/update record kinds before audited writes (5.2/5.4); confirm explicit transaction-to-project and part-to-transaction links before 5.5/6.7; finish record-opening routes by 8.1. [Work item](work-items/architecture-hardening/ARCH-05-record-kinds-and-links.md)
 - [x] **ARCH-06 Money and ledger model.** Settled before Phase 4 money schema and corrections. [Work item](work-items/architecture-hardening/ARCH-06-money-and-ledger-model.md)
 - [x] **ARCH-07 TUI shell decomposition.** Feature screens use dedicated screen modules rather than growing `shell.c` (4.8 onward, including 5.6–5.8). [Work item](work-items/architecture-hardening/ARCH-07-tui-shell-decomposition.md)
-- [ ] **ARCH-08 Query filters and command dispatch.** Complete before Phase 8 search/filter and full window-command parity work (8.3–8.14). [Work item](work-items/architecture-hardening/ARCH-08-query-filter-command-dispatch.md)
+- [x] **ARCH-08 Query filters and command dispatch.** Shared filter predicates, scoped query indexes, and registry-backed window commands support 8.3–8.14. [Work item](work-items/architecture-hardening/ARCH-08-query-filter-command-dispatch.md)
 - [ ] **ARCH-09 Testing, operations, and CI.** Extend scenario fixtures as Phases 5–7 land; finish operational-failure coverage before Phase 9 hardening (9.3–9.6). [Work item](work-items/architecture-hardening/ARCH-09-testing-operations-ci.md)
 
-**Sequencing rule:** An architecture item is a gate only at its documented target. ARCH-05’s remaining link decision gates 5.5/6.7; ARCH-08 and ARCH-09 do not block Phase 5 feature work.
+**Sequencing rule:** An architecture item is a gate only at its documented target. ARCH-09’s remaining operational checks gate the listed Phase 9 review tasks.
 
 ## Phase 4 — Money ledger and budgets
 
