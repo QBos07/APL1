@@ -83,6 +83,8 @@ else()
     add_library(sqlite3_vendor STATIC
             "${_sqlite3_source}"
     )
+    # The amalgamation is third-party code, not subject to project warnings.
+    set_property(TARGET sqlite3_vendor PROPERTY COMPILE_OPTIONS "")
 
     target_include_directories(sqlite3_vendor PUBLIC
             "${_sqlite3_include_dir}"

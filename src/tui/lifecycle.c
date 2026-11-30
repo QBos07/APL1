@@ -62,7 +62,12 @@ apl_status apl_tui_start(apl_tui *const tui, apl_error *const error)
     }
 
     const notcurses_options options = {};
+#ifdef _WIN32
+    /* No multimedia backend: keep the Windows build free of external DLLs. */
+    struct notcurses *const context = notcurses_core_init(&options, nullptr);
+#else
     struct notcurses *const context = notcurses_init(&options, nullptr);
+#endif
     if (context == nullptr) {
         /* Partial startup: there is no context to stop, and the value stays
          * uninitialized so cleanup paths remain safe. */

@@ -103,8 +103,19 @@ xdotool.
 
 `.github/workflows/ci.yml` runs the formatting check, clang-tidy baseline, and
 `scripts/check.sh` with the opt-in TUI smoke test enabled on `ubuntu-26.04`.
-It installs the documented toolchain and uploads build/test/smoke logs as
-artifacts.
+It installs the documented toolchain and uploads build/test/smoke logs and
+the tested Linux executable as artifacts. The Linux package requires the
+system libraries listed in its `runtime-dependencies.txt` (Ubuntu 26.04).
+
+`.github/workflows/windows.yml` cross-compiles a Windows x64 release on Linux,
+checks that it imports only Windows system DLLs/UCRT, and verifies startup on
+a Windows runner. Third-party libraries are statically linked; no additional
+runtime installation is required on Windows 10/11.
+
+To download a build, open **Actions**, select a successful workflow run, and
+download **apl1-linux-x64** or **apl1-windows-x64** from **Artifacts**.
+Build downloads are retained for 30 days.
+See [Windows build instructions](docs/windows-build.md) to build locally.
 
 Run the application from an interactive terminal with:
 

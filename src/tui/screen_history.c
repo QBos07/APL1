@@ -376,7 +376,11 @@ static void safe_history_value(char *const out, const size_t size, const char *c
     size_t index = 0;
     while (index + 1 < size && value[index] != '\0') {
         const unsigned char c = (unsigned char)value[index];
-        out[index] = (c < 32 || c == 127) ? '?' : value[index];
+        if (c < 32 || c == 127) {
+            out[index] = '?';
+        } else {
+            out[index] = value[index];
+        }
         ++index;
     }
     out[index] = '\0';

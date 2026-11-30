@@ -63,6 +63,21 @@ jobs:
       - name: Configure, build, and test (including TUI smoke)
         run: scripts/check.sh
 
+      - name: Package tested Linux build
+        run: |
+          cmake --install ci-build --prefix "$PWD/apl1-linux-x64"
+          ldd ci-build/apl1 > apl1-linux-x64/runtime-dependencies.txt
+          cp README.md apl1-linux-x64/
+          tar -czf apl1-linux-x64.tar.gz apl1-linux-x64
+
+      - name: Upload Linux build
+        uses: actions/upload-artifact@v7
+        with:
+          name: apl1-linux-x64
+          path: apl1-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload check logs
         if: always()
         uses: actions/upload-artifact@v7

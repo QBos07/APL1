@@ -165,7 +165,12 @@ void apl_reference_date_today_minus_days(const int days, char *const out, const 
     const time_t now = time(nullptr);
     const time_t shifted = now - (time_t)days * 24 * 60 * 60;
     struct tm value = {};
-    if (gmtime_r(&shifted, &value) == nullptr || strftime(out, out_size, "%Y-%m-%d", &value) == 0) {
+#ifdef _WIN32
+    const bool converted = gmtime_s(&value, &shifted) == 0;
+#else
+    const bool converted = gmtime_r(&shifted, &value) != nullptr;
+#endif
+    if (!converted || strftime(out, out_size, "%Y-%m-%d", &value) == 0) {
         out[0] = '\0';
     }
 }

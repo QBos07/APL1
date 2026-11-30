@@ -1,0 +1,72 @@
+name: Windows cross-build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cross-build:
+    name: Cross-compile Windows x64 on Linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake make python3 ca-certificates xz-utils zstd
+
+      - name: Build and verify system-only DLL imports
+        run: python3 scripts/build-windows.py
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v7
+        with:
+          name: apl1-windows-x64
+          path: build/apl1-windows-x64/
+          if-no-files-found: error
+          retention-days: 30
+
+  startup:
+    name: Verify startup on Windows without third-party DLLs
+    needs: cross-build
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: apl1-windows-x64
+          path: package
+
+      - name: Check help and headless startup with a system-only PATH
+        shell: python
+        run: |
+          import os
+          import pathlib
+          import subprocess
+          app = pathlib.Path("package/apl1.exe").resolve()
+          env = dict(os.environ)
+          # os.environ is case-insensitive on Windows; a plain dict is not.
+          env["PATH"] = os.path.join(os.environ["SystemRoot"], "System32")
+          help_result = subprocess.run(
+              [str(app), "--help"], env=env, capture_output=True, text=True, timeout=30
+          )
+          assert help_result.returncode == 0, (help_result.returncode, help_result.stderr)
+          assert "--database" in help_result.stdout, help_result.stdout
+          database = pathlib.Path("must-not-be-created.sqlite3").resolve()
+          result = subprocess.run(
+              [str(app), "--database", str(database)],
+              env=env, capture_output=True, text=True, timeout=30
+          )
+          assert result.returncode == 3, (result.returncode, result.stderr)
+          assert not database.exists(), "Headless startup created a database"
