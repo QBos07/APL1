@@ -231,6 +231,21 @@ Test(project_repository, orders_by_title_and_applies_filters)
     cr_assert_str_eq(projects[0].title, "brake ducts");
     apl_project_repository_free_list(projects);
 
+    apl_project_filter combined = {.team_id = team.id, .season_id = season.id};
+    (void)snprintf(combined.status_key, sizeof(combined.status_key), "open");
+    (void)snprintf(combined.category_key, sizeof(combined.category_key), "aero");
+    (void)snprintf(combined.search, sizeof(combined.search), "BRAKE");
+    cr_assert_eq(apl_project_repository_list(&db.connection, &combined, &projects, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_str_eq(projects[0].title, "brake ducts");
+    apl_project_repository_free_list(projects);
+    (void)snprintf(combined.search, sizeof(combined.search), "%%");
+    cr_assert_eq(apl_project_repository_list(&db.connection, &combined, &projects, &count, &err),
+                 APL_OK);
+    cr_assert_eq(count, 0);
+    apl_project_repository_free_list(projects);
+
     apl_project_filter season_filter = {.team_id = team.id, .season_id = season.id};
     cr_assert_eq(
         apl_project_repository_list(&db.connection, &season_filter, &projects, &count, &err),

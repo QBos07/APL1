@@ -205,9 +205,13 @@ unsigned budget_form_error_field(const apl_error *const error)
 
 apl_status refresh_active(shell_state *const state, apl_error *const error)
 {
+    const int64_t previous_team = active_team_id(state);
     const apl_status status =
         apl_team_service_active(state->app, &state->active_team, &state->active_status, error);
     if (status == APL_OK) {
+        if (active_team_id(state) != previous_team) {
+            state->event_filter.season_id = 0;
+        }
         if (active_status_has_team(state->active_status)) {
             apl_tui_status_set_team(&state->status, state->active_team.name);
         } else {

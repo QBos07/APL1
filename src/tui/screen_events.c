@@ -412,18 +412,32 @@ bool save_event_form(shell_state *const state, apl_error *const error)
 
 apl_status load_race_events(shell_state *const state, apl_error *const error)
 {
+    const int64_t selected_id = state->screen == SHELL_SCREEN_EVENT_LIST &&
+                                        state->race_events != nullptr &&
+                                        state->list.selected < state->race_event_count
+                                    ? state->race_events[state->list.selected].id
+                                    : 0;
     apl_event *events = nullptr;
     size_t count = 0;
     const int64_t team = active_team_id(state);
     apl_status status = APL_OK;
-    if (team > 0)
-        status = apl_event_repository_list(&state->app->db, team, &events, &count, error);
+    if (team > 0) {
+        apl_event_filter filter = state->event_filter;
+        filter.team_id = team;
+        status = apl_event_service_search(state->app, &filter, &events, &count, error);
+    }
     if (status != APL_OK)
         return status;
     apl_event_repository_free_list(state->race_events);
     state->race_events = events;
     state->race_event_count = count;
     apl_tui_list_set_count(&state->list, count);
+    for (size_t index = 0; selected_id > 0 && index < count; ++index) {
+        if (events[index].id == selected_id) {
+            apl_tui_list_select(&state->list, index);
+            break;
+        }
+    }
     return APL_OK;
 }
 
@@ -590,10 +604,21 @@ void draw_events_screen(shell_state *const state)
         (void)snprintf(line, sizeof(line), "Events | Team: %s | %zu recorded",
                        state->active_team.name, state->race_event_count);
         apl_tui_frame_draw_line(body, 0, line);
+        (void)snprintf(line, sizeof(line), "Search: %s | season: %lld | dates: %s..%s",
+                       state->event_filter.search[0] ? state->event_filter.search : "all",
+                       (long long)state->event_filter.season_id,
+                       state->event_filter.from_date[0] ? state->event_filter.from_date : "*",
+                       state->event_filter.to_date[0] ? state->event_filter.to_date : "*");
+        apl_tui_frame_draw_line(body, 1, line);
         start = 2;
         count = state->race_event_count;
         if (!count)
-            apl_tui_frame_draw_line(body, 2, "No events recorded.");
+            apl_tui_frame_draw_line(
+                body, 2,
+                state->event_filter.search[0] || state->event_filter.season_id ||
+                        state->event_filter.from_date[0] || state->event_filter.to_date[0]
+                    ? "No events match. Press c to clear filters."
+                    : "No events recorded. Press n to create one.");
     } else if (state->screen == SHELL_SCREEN_EVENT_DETAIL) {
         const apl_event *const event = &state->race_event_detail.event;
         (void)snprintf(line, sizeof(line), "Team: %s | Event: %s", state->active_team.name,
@@ -715,6 +740,44 @@ void handle_events_mouse(shell_state *const state, const uint32_t id, const unsi
 
 void handle_events_input(shell_state *const state, const uint32_t id)
 {
+    if (state->screen == SHELL_SCREEN_EVENT_LIST && (id == 'f' || id == 'F')) {
+        char season[APL_REFERENCE_LABEL_MAX] = "";
+        if (state->event_filter.season_id > 0) {
+            apl_season selected = {};
+            apl_error error;
+            apl_error_init(&error);
+            if (apl_season_service_get(state->app, active_team_id(state),
+                                       state->event_filter.season_id, &selected,
+                                       &error) != APL_OK) {
+                show_error_dialog(state, &error);
+                return;
+            }
+            (void)snprintf(season, sizeof(season), "%s", selected.label);
+        }
+        apl_tui_dialog_open_form(&state->dialog, "Filter events",
+                                 "Name/location substring; optional inclusive dates and season.");
+        (void)apl_tui_dialog_add_field(&state->dialog, "Search", state->event_filter.search, false);
+        (void)apl_tui_dialog_add_field(&state->dialog, "From", state->event_filter.from_date,
+                                       false);
+        (void)apl_tui_dialog_add_field(&state->dialog, "To", state->event_filter.to_date, false);
+        (void)apl_tui_dialog_add_field(&state->dialog, "Season", season, false);
+        state->dialog_context = SHELL_DIALOG_CONTEXT_EVENT_FILTER;
+        apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
+        return;
+    }
+    if (state->screen == SHELL_SCREEN_EVENT_LIST && (id == 'c' || id == 'C')) {
+        const apl_event_filter previous = state->event_filter;
+        state->event_filter = (apl_event_filter){};
+        apl_error error;
+        apl_error_init(&error);
+        if (load_race_events(state, &error) != APL_OK) {
+            state->event_filter = previous;
+            show_error_dialog(state, &error);
+        } else {
+            set_status(state, "Event filters cleared.");
+        }
+        return;
+    }
     if (id == NCKEY_ESC && state->history_return_pending &&
         (state->screen == SHELL_SCREEN_EVENT_DETAIL ||
          state->screen == SHELL_SCREEN_SESSION_DETAIL)) {
@@ -821,6 +884,7 @@ void handle_events_input(shell_state *const state, const uint32_t id)
         } else if (state->screen == SHELL_SCREEN_EVENT_DETAIL) {
             state->screen = SHELL_SCREEN_EVENT_LIST;
             apl_tui_list_set_count(&state->list, state->race_event_count);
+            state->list.offset = state->event_return_offset;
             apl_tui_list_select(&state->list, state->event_return_index);
         } else
             set_section(state, APL_TUI_SECTION_TEAMS);
@@ -839,6 +903,7 @@ void handle_events_input(shell_state *const state, const uint32_t id)
             return;
         }
         state->event_return_index = state->list.selected;
+        state->event_return_offset = state->list.offset;
         apl_event_detail_free(&state->race_event_detail);
         state->race_event_detail = detail;
         state->screen = SHELL_SCREEN_EVENT_DETAIL;

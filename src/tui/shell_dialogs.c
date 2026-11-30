@@ -222,6 +222,48 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         finish_driver_picker(state, result);
         return;
     }
+    if (state->dialog_context == SHELL_DIALOG_CONTEXT_EVENT_FILTER) {
+        if (result == APL_TUI_DIALOG_DISMISSED) {
+            close_shell_dialog(state);
+            return;
+        }
+        const apl_tui_dialog_field *const search = apl_tui_dialog_field_at(&state->dialog, 0);
+        const apl_tui_dialog_field *const from = apl_tui_dialog_field_at(&state->dialog, 1);
+        const apl_tui_dialog_field *const to = apl_tui_dialog_field_at(&state->dialog, 2);
+        const apl_tui_dialog_field *const season = apl_tui_dialog_field_at(&state->dialog, 3);
+        apl_event_filter filter = {};
+        if (strlen(search->value) >= sizeof(filter.search)) {
+            apl_tui_dialog_set_field_error(&state->dialog, 0, "Search text is too long.");
+            return;
+        }
+        if (apl_reference_date_normalize(from->value, "From", filter.from_date,
+                                         sizeof(filter.from_date), &error) != APL_OK) {
+            apl_tui_dialog_set_field_error(&state->dialog, 1, apl_error_message(&error));
+            return;
+        }
+        if (apl_reference_date_normalize(to->value, "To", filter.to_date, sizeof(filter.to_date),
+                                         &error) != APL_OK ||
+            apl_reference_date_range_validate(filter.from_date, filter.to_date, "Events", &error) !=
+                APL_OK) {
+            apl_tui_dialog_set_field_error(&state->dialog, 2, apl_error_message(&error));
+            return;
+        }
+        if (project_resolve_season(state, season->value, &filter.season_id, &error) != APL_OK) {
+            apl_tui_dialog_set_field_error(&state->dialog, 3, apl_error_message(&error));
+            return;
+        }
+        (void)memcpy(filter.search, search->value, strlen(search->value) + 1);
+        const apl_event_filter previous = state->event_filter;
+        state->event_filter = filter;
+        if (load_race_events(state, &error) != APL_OK) {
+            state->event_filter = previous;
+            apl_tui_dialog_set_field_error(&state->dialog, 0, apl_error_message(&error));
+        } else {
+            close_shell_dialog(state);
+            set_status(state, "Event filters applied.");
+        }
+        return;
+    }
     if (state->dialog_context == SHELL_DIALOG_CONTEXT_ACTIVITY_DETAIL) {
         close_shell_dialog(state);
         return;
@@ -465,11 +507,17 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
             apl_tui_dialog_set_field_error(&state->dialog, 2, apl_error_message(&error));
             return;
         }
+        const char *const search = dialog_value(state, 3);
+        if (strlen(search) >= sizeof(state->project_search)) {
+            apl_tui_dialog_set_field_error(&state->dialog, 3, "Search text is too long.");
+            return;
+        }
         (void)snprintf(state->project_status_filter, sizeof(state->project_status_filter), "%s",
                        status_key);
         state->project_season_filter = season;
         (void)snprintf(state->project_category_filter, sizeof(state->project_category_filter), "%s",
                        category_key);
+        (void)memcpy(state->project_search, search, strlen(search) + 1);
         close_shell_dialog(state);
         if (load_projects(state, 0, &error) != APL_OK) {
             show_error_dialog(state, &error);

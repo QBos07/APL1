@@ -385,7 +385,7 @@ static const char *context_key_hint(const shell_state *const state)
         if (state->screen == SHELL_SCREEN_OUTCOME_HISTORY)
             return "Up/Down correction | v before/after | h/l scroll text | Esc";
         if (state->screen == SHELL_SCREEN_EVENT_LIST)
-            return "n new event | Enter open | Esc back";
+            return "n new event | f filters | c clear | Enter open | Esc back";
         if (state->screen == SHELL_SCREEN_EVENT_DETAIL)
             return "n new session | e edit event | s edit session | Enter open | Esc back";
         return "a enter/edit | b batch | u summary | Enter history | Esc";

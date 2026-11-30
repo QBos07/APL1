@@ -68,6 +68,8 @@ typedef struct apl_project_filter {
     char status_key[APL_PROJECT_STATUS_MAX];
     int64_t season_id;
     char category_key[APL_PROJECT_CATEGORY_MAX];
+    /** Literal ASCII-case-insensitive substring in title or description. */
+    char search[APL_PROJECT_TITLE_MAX];
 } apl_project_filter;
 
 /** Normalize a required, trimmed project title. */

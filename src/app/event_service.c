@@ -8,6 +8,16 @@
 #include "db/season_repository.h"
 #include "domain/reference.h"
 
+apl_status apl_event_service_search(const apl_app *const app, const apl_event_filter *const filter,
+                                    apl_event **const out, size_t *const count,
+                                    apl_error *const error)
+{
+    if (!app) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "application is nullptr");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    return apl_event_repository_search(&app->db, filter, out, count, error);
+}
 /* Validate without changing entered text. The repository stores the same bytes. */
 static apl_status validate_event(const int64_t season_id, const char *const name,
                                  const char *const date, const char *const location,

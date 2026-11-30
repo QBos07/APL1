@@ -139,6 +139,17 @@ Test(tui_development, filters_and_empty_detail_states_stay_explicit)
     cr_assert_str_eq(state.projects[0].title, "Aero");
     cr_assert_str_eq(state.projects[1].title, "Brakes");
 
+    apl_tui_focus_init(&state.focus);
+    open_project_filter_dialog(&state);
+    (void)apl_tui_dialog_set_field_value(&state.dialog, 0, "Open");
+    (void)apl_tui_dialog_set_field_value(&state.dialog, 2, "Body");
+    (void)apl_tui_dialog_set_field_value(&state.dialog, 3, "FLOOR");
+    const ncinput enter = {.id = NCKEY_ENTER};
+    handle_dialog_input(&state, &enter);
+    cr_assert_eq(state.project_count, 1);
+    cr_assert_str_eq(state.projects[0].title, "Aero");
+    cr_assert_str_eq(state.project_search, "FLOOR");
+
     (void)snprintf(state.project_status_filter, sizeof(state.project_status_filter), "open");
     (void)snprintf(state.project_category_filter, sizeof(state.project_category_filter), "body");
     cr_assert_eq(load_projects(&state, 0, &err), APL_OK);
@@ -146,7 +157,23 @@ Test(tui_development, filters_and_empty_detail_states_stay_explicit)
     handle_project_list_input(&state, 'c');
     cr_assert_str_empty(state.project_status_filter);
     cr_assert_str_empty(state.project_category_filter);
+    cr_assert_str_empty(state.project_search);
     cr_assert_eq(state.project_count, 2);
+
+    apl_project third = {};
+    cr_assert_eq(apl_project_service_create(&app, team.id, "Chassis", "", "", "Open", "", "", 0, 0,
+                                            "", &third, &err),
+                 APL_OK);
+    cr_assert_eq(load_projects(&state, 0, &err), APL_OK);
+    apl_tui_list_set_viewport_rows(&state.list, 2);
+    apl_tui_list_select(&state.list, 2);
+    apl_tui_list_select(&state.list, 1);
+    cr_assert_eq(state.list.offset, 1);
+    open_selected_project(&state);
+    apl_tui_list_select(&state.list, 0);
+    handle_project_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.list.selected, 1);
+    cr_assert_eq(state.list.offset, 1);
 
     open_project_detail(&state, paused);
     cr_assert_eq(state.project_update_count, 0);

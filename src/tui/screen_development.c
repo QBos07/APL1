@@ -70,6 +70,7 @@ apl_status load_projects(shell_state *const state, const int64_t preferred_id,
                                      .season_id = state->project_season_filter};
         copy_text(filter.status_key, sizeof(filter.status_key), state->project_status_filter);
         copy_text(filter.category_key, sizeof(filter.category_key), state->project_category_filter);
+        copy_text(filter.search, sizeof(filter.search), state->project_search);
         status = apl_project_service_list(state->app, &filter, &projects, &count, error);
     }
     if (status != APL_OK) {
@@ -155,6 +156,7 @@ void open_selected_project(shell_state *const state)
     if (state->project_count == 0 || state->list.selected >= state->project_count) {
         return;
     }
+    state->project_list_offset = state->list.offset;
     open_project_detail(state, state->projects[state->list.selected]);
 }
 
@@ -219,11 +221,19 @@ void draw_project_list(shell_state *const state)
     char filters[512];
     build_project_filter_bar(state, filters, sizeof(filters), starts, ends);
     apl_tui_frame_draw_line(body, 1, filters);
+    char search_line[APL_PROJECT_TITLE_MAX + 24];
+    (void)snprintf(search_line, sizeof(search_line), "Search: %s",
+                   state->project_search[0] ? state->project_search : "all");
+    apl_tui_frame_draw_line(body, 2, search_line);
 
     if (state->project_count == 0) {
-        apl_tui_frame_draw_line(
-            body, 3,
-            "No projects match. Press n to create one, f to change filters, or a for archived.");
+        const bool filtered = state->project_status_filter[0] ||
+                              state->project_category_filter[0] || state->project_search[0] ||
+                              state->project_season_filter;
+        apl_tui_frame_draw_line(body, 3,
+                                filtered ? "No projects match. Press c to clear filters."
+                                         : "No visible projects. Press n to create one or a to "
+                                           "include archived projects.");
         return;
     }
     const size_t visible = apl_tui_list_visible_count(&state->list);
@@ -380,6 +390,7 @@ void handle_project_list_input(shell_state *const state, const uint32_t id)
     case 'C':
         state->project_status_filter[0] = '\0';
         state->project_category_filter[0] = '\0';
+        state->project_search[0] = '\0';
         state->project_season_filter = 0;
         if (load_projects(state, 0, &error) != APL_OK) {
             show_error_dialog(state, &error);
@@ -417,6 +428,8 @@ void handle_project_detail_input(shell_state *const state, const uint32_t id)
             show_error_dialog(state, &error);
             return;
         }
+        state->list.offset = state->project_list_offset;
+        apl_tui_list_select(&state->list, state->list.selected);
         state->screen = SHELL_SCREEN_PROJECT_LIST;
         return;
     case 'e':
@@ -707,8 +720,7 @@ void open_project_filter_dialog(shell_state *const state)
 {
     apl_tui_dialog_open_form(
         &state->dialog, "Filter projects",
-        "Status, season, and category are matched case-insensitively by the names shown in the "
-        "project list.");
+        "Status, season, and category match names; search matches title or description.");
     char season[APL_REFERENCE_LABEL_MAX];
     season_label(state, state->project_season_filter, season, sizeof(season));
     (void)apl_tui_dialog_add_field(&state->dialog, "Status (optional)",
@@ -716,6 +728,8 @@ void open_project_filter_dialog(shell_state *const state)
     (void)apl_tui_dialog_add_field(&state->dialog, "Season (optional)", season, false);
     (void)apl_tui_dialog_add_field(&state->dialog, "Category (optional)",
                                    state->project_category_filter, false);
+    (void)apl_tui_dialog_add_field(&state->dialog, "Search (optional)", state->project_search,
+                                   false);
     state->dialog_context = SHELL_DIALOG_CONTEXT_PROJECT_FILTER;
     apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
     set_status(state, "Enter applies the filters; Esc leaves them unchanged.");

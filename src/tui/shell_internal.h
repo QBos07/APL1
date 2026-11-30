@@ -133,6 +133,7 @@ typedef enum shell_dialog_context {
     SHELL_DIALOG_CONTEXT_PART_REPLACE_REVIEW,
     SHELL_DIALOG_CONTEXT_EVENT_CREATE,
     SHELL_DIALOG_CONTEXT_EVENT_EDIT,
+    SHELL_DIALOG_CONTEXT_EVENT_FILTER,
     SHELL_DIALOG_CONTEXT_SESSION_CREATE,
     SHELL_DIALOG_CONTEXT_SESSION_EDIT,
     SHELL_DIALOG_CONTEXT_OUTCOME_FORM,
@@ -164,11 +165,12 @@ typedef struct shell_state {
     size_t event_count;
     apl_event *race_events;
     size_t race_event_count;
+    apl_event_filter event_filter;
     apl_event_detail race_event_detail;
     apl_session_detail race_session_detail;
     apl_outcome_correction *outcome_corrections;
     size_t outcome_correction_count;
-    size_t event_return_index, session_return_index, outcome_return_index;
+    size_t event_return_index, event_return_offset, session_return_index, outcome_return_index;
     size_t outcome_history_offset;
     bool outcome_history_after;
     apl_outcome_batch_row *outcome_batch;
@@ -277,6 +279,8 @@ typedef struct shell_state {
     bool include_archived_projects;
     char project_status_filter[APL_PROJECT_STATUS_MAX];
     char project_category_filter[APL_PROJECT_CATEGORY_MAX];
+    char project_search[APL_PROJECT_TITLE_MAX];
+    size_t project_list_offset;
     int64_t project_season_filter;
     int64_t dialog_project_id;
     bool project_return_pending;
@@ -287,6 +291,7 @@ typedef struct shell_state {
     size_t part_type_count;
     apl_part_unit *part_units;
     size_t part_unit_count;
+    size_t part_unit_list_offset;
     apl_fitment_row *fitment_rows;
     size_t fitment_count;
     apl_lifecycle_history_entry *unit_events;

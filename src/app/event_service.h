@@ -19,5 +19,7 @@ apl_status apl_session_service_create(const apl_app *app, int64_t team_id, int64
 apl_status apl_session_service_update(const apl_app *app, int64_t team_id, int64_t event_id,
                                       int64_t id, const char *label, apl_event_session *out,
                                       apl_error *error);
+apl_status apl_event_service_search(const apl_app *app, const apl_event_filter *filter,
+                                    apl_event **out, size_t *count, apl_error *error);
 
 #endif

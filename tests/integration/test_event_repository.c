@@ -1,4 +1,5 @@
 #include <criterion/criterion.h>
+#include <stdio.h>
 
 #include "db/event_repository.h"
 #include "db/season_repository.h"
@@ -62,6 +63,20 @@ Test(event_repository, persistence_validation_and_isolation)
     cr_assert_str_eq(rows[0].name, "Changed");
     apl_event_repository_free_list(rows);
     cr_assert_eq(apl_event_repository_list(&db.connection, b.id, &rows, &count, &error), APL_OK);
+    cr_assert_eq(count, 0);
+    apl_event_repository_free_list(rows);
+    apl_event_filter filter = {.team_id = a.id, .season_id = own_season.id};
+    (void)snprintf(filter.from_date, sizeof(filter.from_date), "2026-03-02");
+    (void)snprintf(filter.to_date, sizeof(filter.to_date), "2026-03-02");
+    (void)snprintf(filter.search, sizeof(filter.search), "CHANGE");
+    cr_assert_eq(apl_event_repository_search(&db.connection, &filter, &rows, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_eq(rows[0].id, id);
+    apl_event_repository_free_list(rows);
+    filter.team_id = b.id;
+    cr_assert_eq(apl_event_repository_search(&db.connection, &filter, &rows, &count, &error),
+                 APL_OK);
     cr_assert_eq(count, 0);
     apl_event_repository_free_list(rows);
     cr_assert_eq(sqlite3_exec(db.connection.handle, "BEGIN", nullptr, nullptr, nullptr), SQLITE_OK);

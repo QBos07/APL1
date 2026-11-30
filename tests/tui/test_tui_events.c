@@ -8,6 +8,64 @@
 #include "db_fixture.h"
 #include "tui/shell_internal.h"
 
+Test(tui_events, event_filters_compose_and_survive_detail_return)
+{
+    apl_test_db db = {};
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_db_open(&db, &error), APL_OK);
+    apl_app app = {.db = db.connection};
+    apl_team team = {};
+    cr_assert_eq(apl_team_repository_create(&app.db, "Team", "", &team, &error), APL_OK);
+    apl_event event = {}, other = {};
+    cr_assert_eq(apl_event_repository_create(&app.db, team.id, 0, "Grand Prix", "2026-03-01",
+                                             "Monza", "", &event, &error),
+                 APL_OK);
+    cr_assert_eq(apl_event_repository_create(&app.db, team.id, 0, "Other", "2026-04-01", "", "",
+                                             &other, &error),
+                 APL_OK);
+    shell_state state = {.app = &app,
+                         .active_team = team,
+                         .active_status = APL_ACTIVE_TEAM_ACTIVE,
+                         .section = APL_TUI_SECTION_EVENTS,
+                         .screen = SHELL_SCREEN_EVENT_LIST};
+    apl_tui_list_init(&state.list, 5);
+    apl_tui_focus_init(&state.focus);
+    cr_assert_eq(load_race_events(&state, &error), APL_OK);
+    cr_assert_eq(state.race_event_count, 2);
+    handle_events_input(&state, 'f');
+    apl_tui_dialog_set_field_value(&state.dialog, 0, "MONZA");
+    apl_tui_dialog_set_field_value(&state.dialog, 1, "2026-03-01");
+    apl_tui_dialog_set_field_value(&state.dialog, 2, "2026-03-01");
+    const ncinput enter = {.id = NCKEY_ENTER};
+    handle_dialog_input(&state, &enter);
+    cr_assert_eq(state.race_event_count, 1);
+    cr_assert_eq(state.race_events[0].id, event.id);
+    handle_events_input(&state, NCKEY_ENTER);
+    cr_assert_eq(state.screen, SHELL_SCREEN_EVENT_DETAIL);
+    handle_events_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_EVENT_LIST);
+    cr_assert_str_eq(state.event_filter.search, "MONZA");
+    cr_assert_eq(state.race_events[state.list.selected].id, event.id);
+    handle_events_input(&state, 'c');
+    cr_assert_eq(state.race_event_count, 2);
+    apl_event third = {};
+    cr_assert_eq(apl_event_repository_create(&app.db, team.id, 0, "Third", "2026-05-01", "", "",
+                                             &third, &error),
+                 APL_OK);
+    cr_assert_eq(load_race_events(&state, &error), APL_OK);
+    apl_tui_list_set_viewport_rows(&state.list, 2);
+    apl_tui_list_select(&state.list, 2);
+    apl_tui_list_select(&state.list, 1);
+    cr_assert_eq(state.list.offset, 1);
+    handle_events_input(&state, NCKEY_ENTER);
+    handle_events_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.list.selected, 1);
+    cr_assert_eq(state.list.offset, 1);
+    free_reference_lists(&state);
+    cr_assert_eq(apl_test_db_close(&db, &error), APL_OK);
+}
+
 Test(tui_events, navigation_scopes_outcomes_and_correction_history)
 {
     apl_test_db db = {};

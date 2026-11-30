@@ -316,6 +316,7 @@ void open_selected_part_unit(shell_state *const state)
     if (state->part_unit_count == 0 || state->list.selected >= state->part_unit_count) {
         return;
     }
+    state->part_unit_list_offset = state->list.offset;
     open_part_unit_detail(state, state->part_units[state->list.selected]);
 }
 
@@ -466,10 +467,14 @@ void draw_part_unit_list(shell_state *const state)
     build_parts_filter_bar(state, filters, sizeof(filters), starts, ends);
     apl_tui_frame_draw_line(body, 1, filters);
     if (state->part_unit_count == 0) {
-        apl_tui_frame_draw_line(
-            body, 3,
-            "No matching units. Press f to filter or n to create a unit; no inventory is "
-            "assumed.");
+        const bool filtered = state->parts_action_filter[0] || state->parts_car_filter ||
+                              state->parts_position_filter[0] || state->parts_from_date[0] ||
+                              state->parts_to_date[0] || state->parts_search[0] ||
+                              state->parts_type_filter[0] || state->part_unit_type_filter;
+        apl_tui_frame_draw_line(body, 3,
+                                filtered ? "No units match. Press c to clear filters."
+                                         : "No visible units. Press n to create one or include "
+                                           "archived units.");
         return;
     }
     const size_t visible = apl_tui_list_visible_count(&state->list);
@@ -932,6 +937,12 @@ void handle_part_unit_detail_input(shell_state *const state, const uint32_t id)
         state->screen = SHELL_SCREEN_PART_UNIT_LIST;
         if (!reload_parts_with_filters(state, &error)) {
             show_error_dialog(state, &error);
+        } else {
+            const size_t index = find_part_unit_index(state, state->part_unit_detail.id);
+            if (index != SIZE_MAX) {
+                state->list.offset = state->part_unit_list_offset;
+                apl_tui_list_select(&state->list, index);
+            }
         }
         return;
     case 'e':

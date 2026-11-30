@@ -89,6 +89,18 @@ Test(tui_parts, filters_compose_against_lifecycle_and_user_entered_part_details)
     cr_assert_eq(load_part_units(&state, 0, &error), APL_OK);
     cr_assert_eq(state.part_unit_count, 3);
 
+    cr_assert(apply_parts_filter(&state, "install", "", "", "", "", "", "", &error));
+    apl_tui_list_set_viewport_rows(&state.list, 2);
+    apl_tui_list_select(&state.list, 2);
+    apl_tui_list_select(&state.list, 1);
+    const int64_t selected_id = state.part_units[state.list.selected].id;
+    cr_assert_eq(state.list.offset, 1);
+    open_selected_part_unit(&state);
+    handle_part_unit_detail_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.part_units[state.list.selected].id, selected_id);
+    cr_assert_eq(state.list.offset, 1);
+    cr_assert_str_eq(state.parts_action_filter, "install");
+
     cr_assert(apply_parts_filter(&state, "INSTALL", "SF-26", "front", "2026-01-01", "2026-01-31",
                                  "fw-101", "aero", &error));
     cr_assert_eq(state.part_unit_count, 1);
@@ -110,6 +122,7 @@ Test(tui_parts, filters_compose_against_lifecycle_and_user_entered_part_details)
 
     apl_part_unit_service_free_list(state.part_units);
     apl_lifecycle_service_free_fitment(state.fitment_rows);
+    apl_lifecycle_service_free_history(state.unit_events);
     close_parts_test_app(&app, dir, &error);
 }
 

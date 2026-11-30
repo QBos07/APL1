@@ -333,6 +333,8 @@ apl_status apl_project_repository_list(const apl_db_connection *const connection
                                 "AND (?3 = '' OR status_key = ?3) "
                                 "AND (?4 = 0 OR season_id = ?4) "
                                 "AND (?5 = '' OR category_key = ?5) "
+                                "AND (instr(lower(title),lower(?6)) > 0 OR "
+                                "instr(lower(description),lower(?6)) > 0) "
                                 "ORDER BY archived ASC, title COLLATE NOCASE ASC, id ASC;",
                                 &statement, error);
     if (status != APL_OK) {
@@ -350,6 +352,9 @@ apl_status apl_project_repository_list(const apl_db_connection *const connection
     }
     if (bind_status == SQLITE_OK) {
         bind_status = sqlite3_bind_text(statement, 5, filter->category_key, -1, SQLITE_TRANSIENT);
+    }
+    if (bind_status == SQLITE_OK) {
+        bind_status = sqlite3_bind_text(statement, 6, filter->search, -1, SQLITE_TRANSIENT);
     }
     if (bind_status != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot bind project filters: %s",

@@ -111,11 +111,11 @@ apl_status apl_event_repository_update(const apl_db_connection *const c, const i
     return write_event(c, team, id, season, name, date, location, notes, out, error);
 }
 
-apl_status apl_event_repository_list(const apl_db_connection *const c, const int64_t team,
-                                     apl_event **const out, size_t *const count,
-                                     apl_error *const error)
+apl_status apl_event_repository_search(const apl_db_connection *const c,
+                                       const apl_event_filter *const filter, apl_event **const out,
+                                       size_t *const count, apl_error *const error)
 {
-    if (!c || !out || !count || team <= 0 || !apl_db_handle(c)) {
+    if (!c || !out || !count || !filter || filter->team_id <= 0 || !apl_db_handle(c)) {
         apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "invalid event list arguments");
         return APL_ERR_INVALID_ARGUMENT;
     }
@@ -125,12 +125,20 @@ apl_status apl_event_repository_list(const apl_db_connection *const c, const int
     sqlite3_stmt *s = nullptr;
     if (sqlite3_prepare_v2(db,
                            "SELECT " EVENT_COLUMNS " FROM events WHERE team_id=?1 "
+                           "AND (?2=0 OR season_id=?2) "
+                           "AND (?3='' OR event_date>=?3) AND (?4='' OR event_date<=?4) "
+                           "AND (instr(lower(name),lower(?5))>0 OR "
+                           "instr(lower(location),lower(?5))>0) "
                            "ORDER BY event_date,id",
                            -1, &s, nullptr) != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot prepare event list: %s", sqlite3_errmsg(db));
         return APL_ERR_DB_QUERY;
     }
-    sqlite3_bind_int64(s, 1, team);
+    sqlite3_bind_int64(s, 1, filter->team_id);
+    sqlite3_bind_int64(s, 2, filter->season_id);
+    sqlite3_bind_text(s, 3, filter->from_date, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(s, 4, filter->to_date, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(s, 5, filter->search, -1, SQLITE_TRANSIENT);
     size_t capacity = 0;
     apl_event *rows = nullptr;
     int rc;
@@ -158,6 +166,14 @@ apl_status apl_event_repository_list(const apl_db_connection *const c, const int
     sqlite3_finalize(s);
     *out = rows;
     return APL_OK;
+}
+
+apl_status apl_event_repository_list(const apl_db_connection *const c, const int64_t team,
+                                     apl_event **const out, size_t *const count,
+                                     apl_error *const error)
+{
+    const apl_event_filter filter = {.team_id = team};
+    return apl_event_repository_search(c, &filter, out, count, error);
 }
 
 apl_status apl_event_repository_get(const apl_db_connection *const c, const int64_t team,
