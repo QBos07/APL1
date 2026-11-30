@@ -12,7 +12,7 @@ WINDOW(VIEW_PREVIOUS, "view previous", "", "Switch to the previous tab.", CURREN
 WINDOW(BACK, "back", "", "Return from the current view or record.", CURRENT, CURRENT, command_back, 0, 0)
 
 WINDOW(TEAM_SHOW, "team show", " [id]", "Open a team in the directory.", TEAM_LIST, TEAM_LIST, handle_list_input, NCKEY_ENTER, 1)
-WINDOW(TEAM_SEARCH, "team search", "", "Search team names and notes.", TEAM_LIST, CURRENT, handle_list_input, '/', 0, "text")
+WINDOW(TEAM_SEARCH, "team search", "", "Search team names.", TEAM_LIST, CURRENT, handle_list_input, '/', 0, "text")
 WINDOW(TEAM_CLEAR, "team clear", "", "Clear the team search.", TEAM_LIST, CURRENT, handle_list_input, 'C', 0)
 WINDOW(TEAM_ARCHIVED, "team archived", "", "Toggle archived teams.", TEAM_LIST, CURRENT, handle_list_input, 'a', 0)
 WINDOW(TEAM_EDIT, "team edit", " [id]", "Edit or rename the selected team.", TEAM_DETAIL, TEAM_LIST, handle_detail_input, 'e', 1, "name", "notes")

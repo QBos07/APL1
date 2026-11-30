@@ -341,17 +341,21 @@ apl_status apl_driver_repository_search(const apl_db_connection *const connectio
         return APL_ERR_INVALID_ARGUMENT;
     }
     sqlite3_stmt *statement = nullptr;
-    if (sqlite3_prepare_v2(handle,
-                           "SELECT " DRIVER_COLUMNS " FROM drivers d "
-                           "WHERE (?1 = 0 OR EXISTS (SELECT 1 FROM team_driver_memberships m "
-                           "WHERE m.driver_id=d.id AND m.team_id=?1)) "
-                           "AND (?2 = 1 OR d.archived = 0) "
-                           "AND (instr(lower(d.name),lower(?3)) > 0 OR "
-                           "instr(lower(d.short_name),lower(?3)) > 0 OR "
-                           "EXISTS (SELECT 1 FROM team_driver_memberships m WHERE m.driver_id=d.id "
-                           "AND (?1=0 OR m.team_id=?1) AND instr(lower(m.role),lower(?3)) > 0)) "
-                           "ORDER BY d.archived ASC, d.name COLLATE NOCASE ASC, d.id ASC;",
-                           -1, &statement, nullptr) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(
+            handle,
+            "SELECT " DRIVER_COLUMNS " FROM drivers d "
+            "WHERE (?1 = 0 OR EXISTS (SELECT 1 FROM team_driver_memberships m "
+            "WHERE m.driver_id=d.id AND m.team_id=?1)) "
+            "AND (?2 = 1 OR d.archived = 0) "
+            "AND (" APL_DB_SQL_CONTAINS("d.name", "?3") " OR " APL_DB_SQL_CONTAINS(
+                "d.short_name",
+                "?3") " OR "
+                      "EXISTS (SELECT 1 FROM team_driver_memberships m WHERE m.driver_id=d.id "
+                      "AND (?1=0 OR m.team_id=?1) AND " APL_DB_SQL_CONTAINS(
+                          "m.role",
+                          "?3") ")) "
+                                "ORDER BY d.archived ASC, d.name COLLATE NOCASE ASC, d.id ASC;",
+            -1, &statement, nullptr) != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot prepare driver search: %s",
                       sqlite3_errmsg(handle));
         return APL_ERR_DB_QUERY;

@@ -217,16 +217,20 @@ apl_status apl_ledger_repository_list(const apl_db_connection *const connection,
     }
 
     sqlite3_stmt *statement = nullptr;
-    apl_status status = prepare(handle,
-                                ENTRY_SELECT "WHERE e.team_id = ?1 "
-                                             "AND (?2 = '' OR e.entry_date >= ?2) "
-                                             "AND (?3 = '' OR e.entry_date <= ?3) "
-                                             "AND (?4 = '' OR e.category_key = ?4) "
-                                             "AND (?5 = '' OR e.kind = ?5) "
-                                             "AND (?6 = 0 OR e.project_id = ?6) "
-                                             "AND instr(lower(e.description), lower(?7)) > 0 "
-                                             "ORDER BY e.entry_date DESC, e.id DESC;",
-                                &statement, error);
+    apl_status status =
+        prepare(handle,
+                ENTRY_SELECT
+                "WHERE e.team_id = ?1 "
+                "AND " APL_DB_SQL_DAY_RANGE(
+                    "e.entry_date", "?2",
+                    "?3") " "
+                          "AND (?4 = '' OR e.category_key = ?4) "
+                          "AND (?5 = '' OR e.kind = ?5) "
+                          "AND (?6 = 0 OR e.project_id = ?6) "
+                          "AND " APL_DB_SQL_CONTAINS("e.description",
+                                                     "?7") " "
+                                                           "ORDER BY e.entry_date DESC, e.id DESC;",
+                &statement, error);
     if (status != APL_OK) {
         return status;
     }

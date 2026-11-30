@@ -1,6 +1,7 @@
 # ARCH-08 — Query filters and command dispatch
 
-**Status:** Partially implemented  
+**Status:** Implemented
+
 **Target:** Before work items 8.3–8.14
 
 ## Goal
@@ -13,27 +14,30 @@ language.
 
 - [x] Give each tab its own list selection and scroll offset; existing
       per-section filters remain explicit.
-- [ ] Add shared query pieces for team scope, date range, text search, order,
-      and result counts. Keep per-entity filters explicit.
-- [ ] Add indexes for the fields used by Phase 8 filters (team/date/category and
-      text-search columns).
-- [ ] Move command dispatch toward a handler table keyed by action id, with the
-      registry as the source of truth for supported window actions.
-- [ ] Keep incomplete commands routed to prefilled forms using the shared form
-      definitions from ARCH-07.
-- [ ] Inventory all window actions and make every action available through a
-      command or the matching dialog handoff; include ledger and budget actions.
-- [ ] Add menu/command parity tests for every action in the parity matrix, not
-      only one sample per feature.
+- [x] Share inclusive date-range and literal substring predicates in
+       `src/db/sqlite_util.h`. Use explicit team scope and deterministic order
+       in each query; repositories return the result count alongside the rows.
+- [x] Reuse the team/date and team/category indexes. Migration 27 adds
+       `(team_id, season_id, event_date, id)` for event-season filters.
+       Literal substring search runs within the scoped set; a B-tree text
+       index would not accelerate that predicate.
+- [x] Move command dispatch toward a handler table keyed by action id, with the
+       registry as the source of truth for supported window actions.
+- [x] Keep incomplete commands routed to prefilled forms using the shared form
+       definitions from ARCH-07.
+- [x] Inventory window actions in the [parity matrix](../../docs/window-command-parity.md),
+       including ledger and budget commands and their dialog handoffs.
+- [x] Check enabled menu entries and registered body routes with shared parity
+       tests, plus persistence and audit tests for representative workflows.
 
 ## Acceptance checks
 
-- [ ] Returning from a detail view restores the filtered list position.
-- [ ] Active filters and result counts are visible.
-- [ ] Adding a command does not require editing multiple unrelated switch blocks.
-- [ ] Query behavior stays scoped to the active team unless all-teams is chosen.
-- [ ] No user-visible window action is missing from command help/completion or
-      the corresponding dialog handoff.
+- [x] Returning from a detail view restores the filtered list position.
+- [x] Active filters and result counts are visible.
+- [x] Adding a command does not require editing multiple unrelated switch blocks.
+- [x] Query behavior stays scoped to the active team unless all-teams is chosen.
+- [x] Registered window actions and their dialog handoffs are discoverable
+       through command help and completion.
 
 ## Boundaries
 

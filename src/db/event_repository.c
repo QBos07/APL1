@@ -8,6 +8,14 @@
 #include "db/sqlite_util.h"
 
 #define EVENT_COLUMNS "id,team_id,season_id,name,event_date,location,notes,created_at,updated_at"
+#define EVENT_SEARCH_SELECT "SELECT " EVENT_COLUMNS " FROM events WHERE team_id = ?1 "
+#define EVENT_SEARCH_TAIL                                                                          \
+    "AND " APL_DB_SQL_DAY_RANGE(                                                                   \
+        "event_date", "?2",                                                                        \
+        "?3") " "                                                                                  \
+              "AND (" APL_DB_SQL_CONTAINS("name", "?4") " OR " APL_DB_SQL_CONTAINS(                \
+                  "location", "?4") ") "                                                           \
+                                    "ORDER BY event_date, id"
 
 static void read_event(sqlite3_stmt *const s, apl_event *const event)
 {
@@ -123,22 +131,22 @@ apl_status apl_event_repository_search(const apl_db_connection *const c,
     *count = 0;
     sqlite3 *const db = apl_db_handle(c);
     sqlite3_stmt *s = nullptr;
-    if (sqlite3_prepare_v2(db,
-                           "SELECT " EVENT_COLUMNS " FROM events WHERE team_id=?1 "
-                           "AND (?2=0 OR season_id=?2) "
-                           "AND (?3='' OR event_date>=?3) AND (?4='' OR event_date<=?4) "
-                           "AND (instr(lower(name),lower(?5))>0 OR "
-                           "instr(lower(location),lower(?5))>0) "
-                           "ORDER BY event_date,id",
-                           -1, &s, nullptr) != SQLITE_OK) {
+    const bool by_season = filter->season_id != 0;
+    const char *const sql = by_season ? EVENT_SEARCH_SELECT "AND season_id = ?5 " EVENT_SEARCH_TAIL
+                                      : EVENT_SEARCH_SELECT EVENT_SEARCH_TAIL;
+    if (sqlite3_prepare_v2(db, sql, -1, &s, nullptr) != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot prepare event list: %s", sqlite3_errmsg(db));
         return APL_ERR_DB_QUERY;
     }
-    sqlite3_bind_int64(s, 1, filter->team_id);
-    sqlite3_bind_int64(s, 2, filter->season_id);
-    sqlite3_bind_text(s, 3, filter->from_date, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(s, 4, filter->to_date, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(s, 5, filter->search, -1, SQLITE_TRANSIENT);
+    if (sqlite3_bind_int64(s, 1, filter->team_id) != SQLITE_OK ||
+        sqlite3_bind_text(s, 2, filter->from_date, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+        sqlite3_bind_text(s, 3, filter->to_date, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+        sqlite3_bind_text(s, 4, filter->search, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+        (by_season && sqlite3_bind_int64(s, 5, filter->season_id) != SQLITE_OK)) {
+        apl_error_set(error, APL_ERR_DB_QUERY, "cannot bind event filters: %s", sqlite3_errmsg(db));
+        sqlite3_finalize(s);
+        return APL_ERR_DB_QUERY;
+    }
     size_t capacity = 0;
     apl_event *rows = nullptr;
     int rc;

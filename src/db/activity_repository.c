@@ -213,15 +213,16 @@ apl_status apl_activity_repository_list(const apl_db_connection *const connectio
     const apl_activity_filter *const active_filter = (filter != nullptr) ? filter : &empty_filter;
 
     sqlite3_stmt *statement = nullptr;
-    apl_status status = prepare(handle,
-                                "SELECT " EVENT_COLUMNS " FROM activity_events "
-                                "WHERE (?1 = 0 OR team_id = ?1 OR (?6 = 1 AND team_id IS NULL)) "
-                                "AND (?2 = '' OR action = ?2) "
-                                "AND (?3 = '' OR entity_type = ?3) "
-                                "AND (?4 = '' OR substr(occurred_at, 1, 10) >= ?4) "
-                                "AND (?5 = '' OR substr(occurred_at, 1, 10) <= ?5) "
-                                "ORDER BY occurred_at DESC, id DESC;",
-                                &statement, error);
+    apl_status status =
+        prepare(handle,
+                "SELECT " EVENT_COLUMNS " FROM activity_events "
+                "WHERE (?1 = 0 OR team_id = ?1 OR (?6 = 1 AND team_id IS NULL)) "
+                "AND (?2 = '' OR action = ?2) "
+                "AND (?3 = '' OR entity_type = ?3) "
+                "AND " APL_DB_SQL_OPTIONAL_RANGE("substr(occurred_at, 1, 10)", "?4",
+                                                 "?5") " "
+                                                       "ORDER BY occurred_at DESC, id DESC;",
+                &statement, error);
     if (status != APL_OK) {
         return status;
     }

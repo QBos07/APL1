@@ -327,16 +327,17 @@ apl_status apl_project_repository_list(const apl_db_connection *const connection
     }
 
     sqlite3_stmt *statement = nullptr;
-    apl_status status = prepare(handle,
-                                "SELECT " PROJECT_COLUMNS " FROM projects WHERE team_id = ?1 "
-                                "AND (?2 = 1 OR archived = 0) "
-                                "AND (?3 = '' OR status_key = ?3) "
-                                "AND (?4 = 0 OR season_id = ?4) "
-                                "AND (?5 = '' OR category_key = ?5) "
-                                "AND (instr(lower(title),lower(?6)) > 0 OR "
-                                "instr(lower(description),lower(?6)) > 0) "
-                                "ORDER BY archived ASC, title COLLATE NOCASE ASC, id ASC;",
-                                &statement, error);
+    apl_status status =
+        prepare(handle,
+                "SELECT " PROJECT_COLUMNS " FROM projects WHERE team_id = ?1 "
+                "AND (?2 = 1 OR archived = 0) "
+                "AND (?3 = '' OR status_key = ?3) "
+                "AND (?4 = 0 OR season_id = ?4) "
+                "AND (?5 = '' OR category_key = ?5) "
+                "AND (" APL_DB_SQL_CONTAINS("title", "?6") " OR " APL_DB_SQL_CONTAINS(
+                    "description", "?6") ") "
+                                         "ORDER BY archived ASC, title COLLATE NOCASE ASC, id ASC;",
+                &statement, error);
     if (status != APL_OK) {
         return status;
     }

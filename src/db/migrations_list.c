@@ -686,6 +686,7 @@ static const apl_db_migration apl_migrations[] = {
      "BEGIN SELECT RAISE(ABORT,'outcome corrections are append-only'); END;"
      "CREATE TRIGGER outcome_correction_no_delete BEFORE DELETE ON outcome_corrections "
      "BEGIN SELECT RAISE(ABORT,'outcome corrections are append-only'); END;"},
+    {27, "CREATE INDEX idx_events_team_season_date ON events(team_id, season_id, event_date, id);"},
 };
 
 const apl_db_migration *apl_db_migrations_list(size_t *const out_count)

@@ -570,8 +570,8 @@ class Smoke:
                 ).fetchone()[0]
         except sqlite3.Error as error:
             self.fail(f"database is not a usable migrated apl1 database: {error}")
-        if version != 26:
-            self.fail(f"database schema version is {version}, expected 26")
+        if version != 27:
+            self.fail(f"database schema version is {version}, expected 27")
 
         with sqlite3.connect(self.database_path) as connection:
             teams = connection.execute(

@@ -291,12 +291,14 @@ apl_status apl_team_repository_search(const apl_db_connection *const connection,
     }
 
     sqlite3_stmt *statement = nullptr;
-    if (sqlite3_prepare_v2(handle,
-                           "SELECT " TEAM_COLUMNS " FROM teams "
-                           "WHERE (?1 = 1 OR archived = 0) "
-                           "AND instr(lower(name), lower(?2)) > 0 "
-                           "ORDER BY archived ASC, name COLLATE NOCASE ASC;",
-                           -1, &statement, nullptr) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(
+            handle,
+            "SELECT " TEAM_COLUMNS " FROM teams "
+            "WHERE (?1 = 1 OR archived = 0) "
+            "AND " APL_DB_SQL_CONTAINS(
+                "name", "?2") " "
+                              "ORDER BY archived ASC, name COLLATE NOCASE ASC, id ASC;",
+            -1, &statement, nullptr) != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot prepare team list: %s",
                       sqlite3_errmsg(handle));
         return APL_ERR_DB_QUERY;
