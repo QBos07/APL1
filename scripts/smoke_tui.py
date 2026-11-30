@@ -248,6 +248,7 @@ class Smoke:
                         "-nolisten",
                         "tcp",
                         "-ac",
+                        "-noreset",
                     ],
                     stdout=log,
                     stderr=subprocess.STDOUT,
@@ -915,7 +916,7 @@ class Smoke:
         self.send_keys("Return")
         self.wait_for_content(
             "history view",
-            ("History: active team", "team_created", "driver_created", "Created team 'Ferrari'"),
+            ("History: active team", "team_created", "membership_added", "Created team 'Ferrari'"),
         )
         self.click_cell(2, 36)
         self.wait_for_content("history entity filter changed by mouse", ("Ent:team",))
