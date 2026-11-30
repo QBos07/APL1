@@ -475,20 +475,29 @@ static const char *context_key_hint(const shell_state *const state)
     return ", . views | : commands | m menu | q quit";
 }
 
+static bool has_search_hints(const shell_state *const state)
+{
+    return state->screen == SHELL_SCREEN_TEAM_LIST || state->screen == SHELL_SCREEN_PEOPLE_LIST;
+}
+
+static const char *key_hint_actions(const shell_state *const state)
+{
+    return has_search_hints(state) ? "/ search | C clear | n new | a archived | Enter open"
+                                   : context_key_hint(state);
+}
+
 static void format_key_hint_line(const shell_state *const state, char *const out,
                                  const size_t out_size)
 {
-    if (state->screen == SHELL_SCREEN_TEAM_LIST || state->screen == SHELL_SCREEN_PEOPLE_LIST) {
+    if (has_search_hints(state)) {
         const bool people = state->screen == SHELL_SCREEN_PEOPLE_LIST;
         const char *const query = people ? state->people_search : state->team_search;
         const size_t count = people ? state->driver_count : state->team_count;
-        (void)snprintf(out, out_size,
-                       "Search: %s | %zu results | / search | C clear | n new | a archived | "
-                       "Enter open",
+        (void)snprintf(out, out_size, "%s | Search: %s | %zu results", key_hint_actions(state),
                        query[0] ? query : "(none)", count);
         return;
     }
-    (void)snprintf(out, out_size, "Keys: %s", context_key_hint(state));
+    (void)snprintf(out, out_size, "Keys: %s", key_hint_actions(state));
 }
 
 static void draw_key_hints(shell_state *const state)
@@ -1962,18 +1971,18 @@ static bool handle_key_hint_mouse(shell_state *const state, const apl_tui_layout
     if (input->id != NCKEY_BUTTON1 || input->y != (int)(layout->body.y + layout->body.rows - 1)) {
         return false;
     }
-    const unsigned column = (unsigned)(input->x - (int)layout->body.x);
-    char line[400];
-    format_key_hint_line(state, line, sizeof(line));
+    const unsigned prefix_width = has_search_hints(state) ? 0 : sizeof("Keys: ") - 1;
+    const unsigned body_column = (unsigned)(input->x - (int)layout->body.x);
+    if (body_column < prefix_width) {
+        return true;
+    }
+    const unsigned column = body_column - prefix_width;
+    const char *const line = key_hint_actions(state);
     const size_t length = strlen(line);
     if (column >= length) {
         return true;
     }
-    const char *const prefix = strstr(line, "Keys: ");
-    if (prefix == nullptr) {
-        return true;
-    }
-    size_t position = (size_t)(prefix - line) + strlen("Keys: ");
+    size_t position = 0;
     while (position <= length) {
         size_t end = position;
         while (end < length && strncmp(line + end, " | ", 3) != 0) {
