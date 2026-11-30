@@ -261,7 +261,7 @@ void finish_driver_picker(shell_state *const state, const apl_tui_dialog_result 
         set_status(state, "Driver selection cancelled.");
         return;
     }
-    const int64_t driver_id = state->driver_choice_ids[selected];
+    const int64_t driver_id = state->dialog_choice_ids[selected];
     close_shell_dialog(state);
 
     if (mode == 1) {
@@ -317,7 +317,7 @@ void open_driver_choice(shell_state *const state, apl_driver *const drivers, con
         const unsigned option =
             apl_tui_dialog_add_option(&state->dialog, label, !drivers[index].meta.archived, false);
         if (option != UINT_MAX) {
-            state->driver_choice_ids[state->driver_choice_count++] = drivers[index].id;
+            state->dialog_choice_ids[state->driver_choice_count++] = drivers[index].id;
         }
     }
     state->dialog_context = SHELL_DIALOG_CONTEXT_DRIVER_PICKER;

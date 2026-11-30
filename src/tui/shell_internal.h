@@ -104,6 +104,7 @@ typedef enum shell_dialog_context {
     SHELL_DIALOG_CONTEXT_MEMBERSHIP_ADD,
     SHELL_DIALOG_CONTEXT_MEMBERSHIP_END,
     SHELL_DIALOG_CONTEXT_DRIVER_PICKER,
+    SHELL_DIALOG_CONTEXT_SEASON_PICKER,
     SHELL_DIALOG_CONTEXT_ACTIVITY_DETAIL,
     SHELL_DIALOG_CONTEXT_HISTORY_DATES,
     SHELL_DIALOG_CONTEXT_SECTION_SEARCH,
@@ -208,7 +209,7 @@ typedef struct shell_state {
     apl_tui_list tabs;
     apl_activity_filter history_filter;
     apl_tui_frame frame;
-    int64_t driver_choice_ids[APL_TUI_DIALOG_OPTIONS_MAX];
+    int64_t dialog_choice_ids[APL_TUI_DIALOG_OPTIONS_MAX];
     apl_team active_team;
     apl_team detail;
     apl_season season_detail;
@@ -353,6 +354,7 @@ void handle_body_input(shell_state *state, uint32_t id);
 bool dispatch_window_command(shell_state *state, const apl_tui_command_parse_result *parsed);
 void apply_command_form(shell_state *state, const apl_tui_command_parse_result *parsed);
 void execute_shell_command(shell_state *state, const char *line);
+void finish_season_picker(shell_state *state, apl_tui_dialog_result result);
 void format_history_identity(const apl_activity_event *event, char *out, size_t out_size);
 const char *history_empty_message(const shell_state *state);
 typedef enum history_change_visibility {

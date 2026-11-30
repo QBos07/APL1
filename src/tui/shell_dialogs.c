@@ -246,6 +246,10 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         finish_driver_picker(state, result);
         return;
     }
+    if (state->dialog_context == SHELL_DIALOG_CONTEXT_SEASON_PICKER) {
+        finish_season_picker(state, result);
+        return;
+    }
     if (state->dialog_context == SHELL_DIALOG_CONTEXT_EVENT_FILTER) {
         if (result == APL_TUI_DIALOG_DISMISSED) {
             close_shell_dialog(state);

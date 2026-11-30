@@ -249,6 +249,10 @@ Test(tui_events, event_and_session_forms_validate_and_cancel_without_losing_inpu
     apl_tui_dialog_set_field_value(&state.dialog, 1, "3");
     state.dialog.focus = state.dialog.field_count;
     handle_dialog_input(&state, &enter);
+    cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_OUTCOME_REVIEW);
+    cr_assert(state.race_session_detail.rows[0].outcome.has_laps);
+    state.dialog.focus = 1;
+    handle_dialog_input(&state, &enter);
     cr_assert_not(state.race_session_detail.rows[0].outcome.has_laps);
     cr_assert_eq(state.race_session_detail.rows[0].outcome.finish_position, 3);
     free_reference_lists(&state);

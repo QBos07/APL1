@@ -12,6 +12,13 @@ points and compare the stored result and audit trail. For review or
 confirmation, test both acceptance and dismissal. Existing commands still
 need verification; being registered does not mean a row passes.
 
+Use `:help` for the command list, `:help <family>` for the actions in a
+family, and `:help <command>` for its options. Tab completes names, aliases,
+and options. Quoted values may contain spaces; `--option=` clears an
+optional field. For example, `:money expense --description "Spare tyres"`
+opens the prefilled expense form. Including the amount, date, and category
+goes directly to the normal money review. It still waits for confirmation.
+
 | Work item | Window action | Command route | Scope and shared behavior |
 | --- | --- | --- | --- |
 | 8.12 | Tab selection, next/previous view, back from detail | `view`, `view next`, `view previous`, `back` | Main navigation; preserve list state and record return links. |
@@ -30,7 +37,7 @@ need verification; being registered does not mean a row passes.
 | 8.7 | Season create, edit, archive | `season new`, `season edit [ID]`, `season archive [ID]` | Season service; archive confirms. |
 | 8.7 | Car list/detail and archive visibility | `car list`, `car show`, `car archived` | Car service; active-team cars. |
 | 8.7 | Car create, edit, archive | `car new`, `car edit [ID]`, `car archive [ID]` | Car service; archive confirms. |
-| 8.8 | Ledger list, transaction detail | `money list`, `money show [ID]` | Active-team ledger; includes immutable audit and linked entry information. |
+| 8.8 | Ledger list, transaction detail, next/previous transaction | `money list`, `money show [ID]`, `money next`, `money previous` | Active-team ledger; includes immutable audit and linked entry information. |
 | 8.8 | Currency setup, opening balance, income, expense | `money currency`, `money opening`, `money income`, `money expense` | Ledger/team services; posting shows review and currency; a budget warning does not block entry. |
 | 8.8 | Correct, reverse, replace a transaction | `money correct [ID]` | Same form and review; blank replacement amount requests reversal; original record remains readable. |
 | 8.8 | Date preset, kind cycle, category, description and date range, clear | `money period`, `money kind`, `money category`, `money filter`, `money clear` | Active-team ledger; filters affect rows and derived totals as in the window. |
@@ -57,3 +64,16 @@ need verification; being registered does not mean a row passes.
 Pointer movement, focus changes, resizing, scrolling and cursor movement are
 interaction mechanics. Form editing, choice selection and confirmation remain
 available on the same dialogs reached through either entry point.
+
+## Verification
+
+- `tests/tui/test_tui_command.c` checks the entire registry, aliases, contextual
+  help and option completion.
+- `tests/tui/test_tui_command_parity.c` checks every enabled menu entry and
+  exercises the window routes in `src/tui/command_routes.def` against their
+  keyboard handlers. It compares navigation, selected rows, shared forms,
+  and confirmation state. The same suite verifies complete and incomplete
+  write workflows, including ledger and budget audit parity, team isolation,
+  linked costs, and outcome corrections and batches.
+- `scripts/smoke_tui.py` drives the real terminal UI, including ledger, project,
+  parts and event commands, and reopens its database to verify persistence.

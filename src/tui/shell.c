@@ -990,8 +990,20 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
     }
 
     if (matches > 1 || (!numeric && first_prefix != SIZE_MAX)) {
+        size_t candidate_count = 0;
+        for (size_t index = 0; index < count; ++index) {
+            const bool match = matches > 1
+                                   ? apl_tui_text_equal_ci(drivers[index].name, target)
+                                   : apl_tui_text_starts_with_ci(drivers[index].name, target);
+            if (match) {
+                drivers[candidate_count++] = drivers[index];
+            }
+        }
         copy_pending_membership_values(state, action);
-        open_driver_choice(state, drivers, count, (mode == 3) ? 1 : (mode == 4) ? 2 : mode);
+        open_driver_choice(state, drivers, candidate_count,
+                           (mode == 3)   ? 1
+                           : (mode == 4) ? 2
+                                         : mode);
         apl_driver_service_free_list(drivers);
         return true;
     }
@@ -999,6 +1011,34 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
     apl_driver_service_free_list(drivers);
     apl_error_set(error, APL_ERR_NOT_FOUND, "no driver matches '%s'", target);
     return false;
+}
+
+static void activate_season(shell_state *const state, const apl_season season)
+{
+    state->season_detail = season;
+    state->section = APL_TUI_SECTION_TEAMS;
+    state->screen = SHELL_SCREEN_SEASON_DETAIL;
+    handle_season_detail_input(state, 's');
+}
+
+void finish_season_picker(shell_state *const state, const apl_tui_dialog_result result)
+{
+    const unsigned selected = apl_tui_dialog_selected_option(&state->dialog);
+    if (result == APL_TUI_DIALOG_DISMISSED || selected >= state->dialog.option_count) {
+        close_shell_dialog(state);
+        set_status(state, "Season selection cancelled.");
+        return;
+    }
+    const int64_t id = state->dialog_choice_ids[selected];
+    close_shell_dialog(state);
+    apl_season season = {};
+    apl_error error;
+    apl_error_init(&error);
+    if (apl_season_service_get(state->app, active_team_id(state), id, &season, &error) != APL_OK) {
+        show_error_dialog(state, &error);
+        return;
+    }
+    activate_season(state, season);
 }
 
 static bool dispatch_season_select(shell_state *const state, const char *const target,
@@ -1018,39 +1058,48 @@ static bool dispatch_season_select(shell_state *const state, const char *const t
     }
     const bool numeric = text_is_numeric(normalized);
     const int64_t target_id = numeric ? strtoll(normalized, nullptr, 10) : 0;
-    size_t matches = 0;
-    size_t chosen = SIZE_MAX;
+    size_t exact = 0, prefixes = 0;
+    size_t choice = SIZE_MAX, prefix_choice = SIZE_MAX;
     for (size_t index = 0; index < count; ++index) {
-        bool match = numeric ? seasons[index].id == target_id
-                             : apl_tui_text_equal_ci(seasons[index].label, normalized);
-        if (!match && !numeric) {
-            match = apl_tui_text_starts_with_ci(seasons[index].label, normalized);
-        }
-        if (match) {
-            ++matches;
-            chosen = index;
+        if (numeric ? seasons[index].id == target_id
+                    : apl_tui_text_equal_ci(seasons[index].label, normalized)) {
+            ++exact;
+            choice = index;
+        } else if (!numeric && apl_tui_text_starts_with_ci(seasons[index].label, normalized)) {
+            ++prefixes;
+            prefix_choice = index;
         }
     }
-    if (matches != 1) {
-        apl_season_service_free_list(seasons);
-        if (matches == 0) {
-            apl_error_set(error, APL_ERR_NOT_FOUND, "no season matches '%s'; use its label or id",
-                          normalized);
-        } else {
-            apl_error_set(error, APL_ERR_NOT_FOUND, "multiple seasons match '%s'; use the id",
-                          normalized);
+    const size_t matches = exact > 0 ? exact : prefixes;
+    if (matches > 1) {
+        apl_tui_dialog_open_choice(&state->dialog, "Choose a season",
+                                   "Several active-team seasons match. Choose a stable ID.");
+        for (size_t index = 0; index < count; ++index) {
+            const bool match = exact > 0
+                                   ? apl_tui_text_equal_ci(seasons[index].label, normalized)
+                                   : apl_tui_text_starts_with_ci(seasons[index].label, normalized);
+            if (!match) {
+                continue;
+            }
+            char label[APL_TUI_DIALOG_OPTION_LABEL_MAX];
+            (void)snprintf(label, sizeof(label), "#%lld %.120s", (long long)seasons[index].id,
+                           seasons[index].label);
+            const unsigned option = apl_tui_dialog_add_option(&state->dialog, label, true, false);
+            if (option == UINT_MAX) {
+                break;
+            }
+            state->dialog_choice_ids[option] = seasons[index].id;
         }
-        return false;
+        state->dialog_context = SHELL_DIALOG_CONTEXT_SEASON_PICKER;
+        apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
+    } else if (matches == 1) {
+        activate_season(state, seasons[exact > 0 ? choice : prefix_choice]);
+    } else {
+        apl_error_set(error, APL_ERR_NOT_FOUND, "no season matches '%s'; use its label or id",
+                      normalized);
     }
-    const apl_season selected = seasons[chosen];
     apl_season_service_free_list(seasons);
-    state->selected_season_id = selected.id;
-    state->season_detail = selected;
-    state->section = APL_TUI_SECTION_TEAMS;
-    state->screen = SHELL_SCREEN_SEASON_DETAIL;
-    sync_status_context(state);
-    set_status_success(state, "Current season context: %s.", selected.label);
-    return true;
+    return matches > 0;
 }
 
 static bool dispatch_car_show(shell_state *const state, const char *const target,
@@ -1147,6 +1196,15 @@ void execute_shell_command(shell_state *const state, const char *const line)
     if (parsed.status == APL_TUI_COMMAND_INCOMPLETE && parsed.spec != nullptr &&
         parsed.spec->id == APL_TUI_COMMAND_TEAM_SWITCH) {
         open_team_picker(state);
+        return;
+    }
+    if (parsed.status == APL_TUI_COMMAND_INCOMPLETE && parsed.spec != nullptr &&
+        parsed.spec->id == APL_TUI_COMMAND_SEASON_SELECT) {
+        if (state->screen == SHELL_SCREEN_SEASON_DETAIL) {
+            handle_season_detail_input(state, 's');
+        } else {
+            handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_SEASONS);
+        }
         return;
     }
     if (parsed.status != APL_TUI_COMMAND_OK) {
@@ -1582,16 +1640,11 @@ void execute_shell_command(shell_state *const state, const char *const line)
         return;
     }
     case APL_TUI_ACTION_OPEN_ABOUT:
-        show_info_dialog(state, "About apl1",
-                         "apl1 is a local, user-maintained Formula 1 team management database. "
-                         "It does not generate schedules, results, missing facts, or demo data.");
+        handle_menu_action(state, APL_TUI_MENU_ACTION_ABOUT);
         return;
-    case APL_TUI_ACTION_OPEN_VERSION: {
-        char version[128];
-        apl1_version_info(version, sizeof(version));
-        show_info_dialog(state, "Version information", version);
+    case APL_TUI_ACTION_OPEN_VERSION:
+        handle_menu_action(state, APL_TUI_MENU_ACTION_VERSION);
         return;
-    }
     case APL_TUI_ACTION_QUIT:
         state->quit = true;
         return;
