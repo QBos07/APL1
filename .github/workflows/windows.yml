@@ -76,6 +76,9 @@ jobs:
       - name: Install interactive test tools (not application dependencies)
         run: python -m pip install pywinpty==3.0.2 pyte==0.8.2
 
+      - name: Test terminal-query handling
+        run: python scripts/test_windows_console_smoke.py
+
       - name: Check rendering, raw input, quit, and console restoration in ConPTY
         run: python scripts/smoke_windows_console.py package/apl1.exe
 

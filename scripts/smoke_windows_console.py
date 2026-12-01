@@ -12,6 +12,20 @@ import threading
 import time
 
 
+def create_terminal_screen(write_input, columns=140, rows=40):
+    """Render output and answer VT queries, including queries split across reads."""
+    import pyte
+
+    class ResponsiveScreen(pyte.Screen):
+        def write_process_input(self, data):
+            # pyte implements DA and DSR, but its default output callback is a
+            # no-op. ConPTY can pass these queries through to its terminal.
+            write_input(data)
+
+    screen = ResponsiveScreen(columns, rows)
+    return screen, pyte.Stream(screen)
+
+
 def console_child(app):
     """Run inside ConPTY, sharing the app's console to inspect its modes."""
     from ctypes import wintypes
@@ -64,7 +78,6 @@ def console_child(app):
 
 
 def smoke(app, quit_method):
-    import pyte
     from winpty import PtyProcess
     from winpty.enums import Backend
 
@@ -84,10 +97,8 @@ def smoke(app, quit_method):
             chunks.put(None)
 
     threading.Thread(target=read_output, daemon=True).start()
-    screen = pyte.Screen(140, 40)
-    stream = pyte.Stream(screen)
+    screen, stream = create_terminal_screen(terminal.write)
     output = ""
-    pending = ""
     phase = "initial menu bar"
     headings = ("Overview", "Records", "Settings", "Help", "About", "[Quit]", "[Keys]")
     deadline = time.monotonic() + 45
@@ -100,14 +111,10 @@ def smoke(app, quit_method):
             if chunk is None:
                 break
             output += chunk
-            pending += chunk
-            # ConPTY answers DA itself, but cursor-position queries belong to
-            # the terminal emulator. Handle queries split across read chunks.
-            while "\x1b[6n" in pending:
-                _, pending = pending.split("\x1b[6n", 1)
-                terminal.write("\x1b[1;1R")
-            pending = pending[-32:]
             stream.feed(chunk)
+            if "Traceback (most recent call last):" in output:
+                traceback = output[output.index("Traceback (most recent call last):"):]
+                raise AssertionError(f"Console child failed during {phase}:\n{traceback}")
             visible = "\n".join(screen.display)
             if (
                 phase == "initial menu bar"
