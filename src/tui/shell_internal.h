@@ -80,6 +80,7 @@ typedef enum shell_screen {
 typedef enum overview_row {
     OVERVIEW_PEOPLE = 0,
     OVERVIEW_SEASONS,
+    OVERVIEW_MONEY,
     OVERVIEW_ROW_COUNT,
 } overview_row;
 

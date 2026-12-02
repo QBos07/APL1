@@ -41,11 +41,25 @@ void load_active_overview(shell_state *const state)
         (void)snprintf(seasons, size, "%s",
                        selected.meta.archived ? "None selected" : selected.label);
     }
+
+    char *const money = state->overview_values[OVERVIEW_MONEY];
+    apl_ledger_totals totals = {};
+    if (state->active_team.currency[0] == '\0') {
+        (void)snprintf(money, size, "Set currency");
+    } else if (apl_ledger_service_totals(state->app, team_id, "", "", "", &totals, nullptr) !=
+               APL_OK) {
+        (void)snprintf(money, size, "Unavailable");
+    } else if (totals.entry_count == 0) {
+        (void)snprintf(money, size, "No entries");
+    } else {
+        (void)apl_money_format(&totals.balance, money, size);
+    }
 }
 
 static const char *const OVERVIEW_LABELS[OVERVIEW_ROW_COUNT] = {
     [OVERVIEW_PEOPLE] = "People",
     [OVERVIEW_SEASONS] = "Seasons",
+    [OVERVIEW_MONEY] = "Money",
 };
 
 void draw_overview(shell_state *const state)
@@ -95,6 +109,9 @@ void handle_overview_input(shell_state *const state, const uint32_t id)
         break;
     case OVERVIEW_SEASONS:
         handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_SEASONS);
+        break;
+    case OVERVIEW_MONEY:
+        handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_MONEY);
         break;
     case OVERVIEW_ROW_COUNT:
         break;

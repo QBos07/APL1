@@ -6,7 +6,7 @@
 #include "tui/shell_internal.h"
 #include "test_support.h"
 
-Test(shell_controller, overview_distinguishes_empty_people_and_unselected_season)
+Test(shell_controller, overview_summarizes_people_season_and_money)
 {
     char dir[APL_TEST_DIR_MAX], path[APL_TEST_PATH_MAX];
     apl_error error;
@@ -23,18 +23,35 @@ Test(shell_controller, overview_distinguishes_empty_people_and_unselected_season
     cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ACTIVE);
     cr_assert_str_eq(state.overview_values[OVERVIEW_PEOPLE], "No drivers");
     cr_assert_str_eq(state.overview_values[OVERVIEW_SEASONS], "None selected");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_MONEY], "Set currency");
 
     apl_season season = {};
     cr_assert_eq(apl_season_service_create(&app, state.active_team.id, "2026", "2026-01-01", "",
                                            "", &season, &error),
                  APL_OK);
     state.selected_season_id = season.id;
+    apl_team updated = {};
+    cr_assert_eq(apl_team_service_set_currency(&app, state.active_team.id, "GBP", &updated, &error),
+                 APL_OK);
+    state.active_team = updated;
+    execute_shell_command(&state, "overview active");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_MONEY], "No entries");
+    apl_ledger_entry entry = {};
+    cr_assert_eq(apl_ledger_service_post_opening(&app, state.active_team.id, "0.00", "2026-01-01",
+                                                "Opening", "Opening balance", &entry, &error),
+                 APL_OK);
     execute_shell_command(&state, "overview active");
     cr_assert_str_eq(state.overview_values[OVERVIEW_SEASONS], "2026");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_MONEY], "GBP 0.00");
     handle_body_input(&state, NCKEY_DOWN);
     handle_body_input(&state, NCKEY_ENTER);
     cr_assert_eq(state.screen, SHELL_SCREEN_SEASON_LIST);
     cr_assert_eq(state.season_count, 1);
+    execute_shell_command(&state, "overview active");
+    apl_tui_list_select(&state.list, OVERVIEW_MONEY);
+    handle_body_input(&state, NCKEY_ENTER);
+    cr_assert_eq(state.screen, SHELL_SCREEN_MONEY_LIST);
+    cr_assert_eq(state.entry_count, 1);
 
     free_reference_lists(&state);
     apl_team_service_free_list(state.teams);
