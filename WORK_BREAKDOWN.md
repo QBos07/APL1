@@ -202,9 +202,9 @@ These work items support multiple product phases and are tracked separately from
 - [x] **ARCH-06 Money and ledger model.** Settled before Phase 4 money schema and corrections. [Work item](work-items/architecture-hardening/ARCH-06-money-and-ledger-model.md)
 - [x] **ARCH-07 TUI shell decomposition.** Feature screens use dedicated screen modules rather than growing `shell.c` (4.8 onward, including 5.6–5.8). [Work item](work-items/architecture-hardening/ARCH-07-tui-shell-decomposition.md)
 - [x] **ARCH-08 Query filters and command dispatch.** Shared filter predicates, scoped query indexes, and registry-backed window commands support 8.3–8.14. [Work item](work-items/architecture-hardening/ARCH-08-query-filter-command-dispatch.md)
-- [ ] **ARCH-09 Testing, operations, and CI.** Extend scenario fixtures as Phases 5–7 land; finish operational-failure coverage before Phase 9 hardening (9.3–9.6). [Work item](work-items/architecture-hardening/ARCH-09-testing-operations-ci.md)
+- [ ] **ARCH-09 Testing, operations, and CI.** Extend scenario fixtures as Phases 5–7 land; finish operational-failure coverage before Phase 10 hardening (10.3–10.6). [Work item](work-items/architecture-hardening/ARCH-09-testing-operations-ci.md)
 
-**Sequencing rule:** An architecture item is a gate only at its documented target. ARCH-09’s remaining operational checks gate the listed Phase 9 review tasks.
+**Sequencing rule:** An architecture item is a gate only at its documented target. ARCH-09’s remaining operational checks gate the listed Phase 10 review tasks.
 
 ## Phase 4 — Money ledger and budgets
 
@@ -303,19 +303,39 @@ routes, shared behavior, and verification suites.
 
 **Gate:** the parity matrix has no uncovered user-visible window actions. Every window action has a discoverable command equivalent; incomplete commands hand off to the matching dialog, complete commands use the same use case, and automated parity tests prove equivalent validation, confirmation, team scope, audit behavior, and persisted results. Low-level pointer movement/focus and terminal resizing are interaction mechanics, not separate domain commands.
 
-## Phase 9 — MVP review and stability
+## Phase 9 — Overview views and UI cleanup
+
+Goal: replace overview placeholders with useful views and make menus and
+application/database information accurate and discoverable.
+
+- [ ] **9.1 Add active-team overview shell.** Replace the placeholder screen with a titled view that identifies the active team and handles the no-active-team state. [Work item](work-items/phase-9/9.1-active-team-overview-shell.md)
+- [ ] **9.2 Add people and season overview rows.** Show small counts/active season from existing services and link to People/Seasons; test empty states. [Work item](work-items/phase-9/9.2-people-season-overview.md)
+- [ ] **9.3 Add money overview row.** Show the existing ledger balance (and currency) for the active team, with a route to Money and a clear no-data state. [Work item](work-items/phase-9/9.3-money-overview.md)
+- [ ] **9.4 Add development/parts overview rows.** Show compact active-team project/part summaries only where existing queries support them; link to their views. [Work item](work-items/phase-9/9.4-development-parts-overview.md)
+- [ ] **9.5 Add events overview row.** Show the next/recent event summary if available, otherwise a clear empty state; link to Events. [Work item](work-items/phase-9/9.5-events-overview.md)
+- [ ] **9.6 Add all-teams overview shell.** Replace the placeholder with a scoped list of teams and links to team-specific views; verify it does not change active-team scope. [Work item](work-items/phase-9/9.6-all-teams-overview.md)
+- [ ] **9.7 Show the configured database path.** Resolve the same path used at launch and display it in Database information, including truncation/scroll behavior. [Work item](work-items/phase-9/9.7-database-path-information.md)
+- [ ] **9.8 Show database schema status.** Display the current schema/migration version or a clear unavailable/error result; do not imply backup/restore support. [Work item](work-items/phase-9/9.8-database-schema-status.md)
+- [ ] **9.9 Remove dead-end menu entries.** Remove or disable the unavailable Season overview and Preferences options unless their functionality is implemented; remove the corresponding placeholder handlers. [Work item](work-items/phase-9/9.9-remove-dead-end-menu-items.md)
+- [ ] **9.10 Verify menu routes and version.** Check each remaining menu action, including About, Version, and Database information, and fix any route that does not reach its named view. [Work item](work-items/phase-9/9.10-menu-route-verification.md)
+- [ ] **9.11 Normalize overview empty states and labels.** Make terminology and no-data messaging consistent across the overview rows. [Work item](work-items/phase-9/9.11-overview-labels-empty-states.md)
+- [ ] **9.12 Test overview layout and scope.** Cover empty/populated records, team isolation, summary navigation, keyboard/mouse use, and narrow terminal sizes. [Work item](work-items/phase-9/9.12-overview-layout-scope-tests.md)
+
+**Gate:** both overview actions display truthful, useful data with explicit scope; menu entries do not lead to dead ends; version and actual database information are accessible and accurate.
+
+## Phase 10 — MVP review and stability
 
 Goal: verify the integrated product against the requirements before expanding scope.
 
-- [ ] **9.1 Add first-run and empty-state review.** Walk through a new database and ensure every empty view offers an appropriate next action without creating data.
-- [ ] **9.2 Add end-to-end team isolation workflow test.** Verify team A's money, parts, and events never appear in team B's default views.
-- [ ] **9.3 Add end-to-end money workflow test.** Opening balance → expense → correction → budget report, including persistence after reopen.
-- [ ] **9.4 Add end-to-end development/parts workflow test.** Log a project update and part replacement with linked transaction and inspect their history.
-- [ ] **9.5 Add end-to-end event/outcome workflow test.** Create event/session/outcomes, correct one, and inspect missing-data behavior.
-- [ ] **9.6 Review database error handling.** Exercise locked/unwritable/corrupt or migration-failure cases where practical; show actionable messages and avoid partial writes.
-- [ ] **9.7 Review terminal usability.** Test keyboard-only, mouse use, small terminal sizes, resize, and no-color operation.
-- [ ] **9.8 Document database location and backup/restore guidance.** Do not claim backup support until it is tested.
-- [ ] **9.9 Recheck every MVP acceptance criterion in `REQUIREMENTS.md`.** Record gaps as new small tasks rather than silently widening the release.
+- [ ] **10.1 Review first-run and empty states.** Walk through a new database and ensure every empty view offers an appropriate next action without creating data. [Work item](work-items/phase-10/10.1-first-run-empty-state-review.md)
+- [ ] **10.2 Test end-to-end team isolation.** Verify team A's money, parts, and events never appear in team B's default views. [Work item](work-items/phase-10/10.2-team-isolation-workflow.md)
+- [ ] **10.3 Test end-to-end money workflow.** Opening balance → expense → correction → budget report, including persistence after reopen. [Work item](work-items/phase-10/10.3-money-workflow.md)
+- [ ] **10.4 Test development/parts workflow.** Log a project update and part replacement with linked transaction and inspect their history. [Work item](work-items/phase-10/10.4-development-parts-workflow.md)
+- [ ] **10.5 Test event/outcome workflow.** Create event/session/outcomes, correct one, and inspect missing-data behavior. [Work item](work-items/phase-10/10.5-event-outcome-workflow.md)
+- [ ] **10.6 Review database error handling.** Exercise locked/unwritable/corrupt or migration-failure cases where practical; show actionable messages and avoid partial writes. [Work item](work-items/phase-10/10.6-database-error-handling.md)
+- [ ] **10.7 Review terminal usability.** Test keyboard-only, mouse use, small terminal sizes, resize, and no-color operation. [Work item](work-items/phase-10/10.7-terminal-usability-review.md)
+- [ ] **10.8 Document database location and backup/restore guidance.** Do not claim backup support until it is tested. [Work item](work-items/phase-10/10.8-database-guidance.md)
+- [ ] **10.9 Recheck MVP acceptance criteria.** Review every criterion in `REQUIREMENTS.md`; record gaps as new small tasks rather than silently widening the release. [Work item](work-items/phase-10/10.9-mvp-acceptance-review.md)
 
 **Gate:** the MVP acceptance criteria pass, user data survives restart, and failures do not silently corrupt or partially apply a record.
 

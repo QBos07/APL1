@@ -1,7 +1,7 @@
 # ARCH-09 — Testing, operations, and CI
 
 **Status:** Partially implemented  
-**Target:** Before work items 9.3–9.6
+**Target:** Before work items 10.3–10.6
 
 ## Work list
 
@@ -20,7 +20,7 @@
 
 - [x] `cmake --preset dev`, `release`, and `asan` configure/build/test.
 - [x] CI builds with Clang and with sanitizers.
-- [ ] Phase 9 workflows can be expressed with a small scenario builder.
+- [ ] Phase 10 workflows can be expressed with a small scenario builder.
 - [ ] Operational failures report actionable messages without partial writes.
 
 ## Boundaries

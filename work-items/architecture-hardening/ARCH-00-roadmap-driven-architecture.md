@@ -19,7 +19,7 @@ explicit triggers.
 | [ARCH-06](ARCH-06-money-and-ledger-model.md) | Money representation and ledger/correction model | Before 4.1 | Implemented |
 | [ARCH-07](ARCH-07-tui-shell-decomposition.md) | Split the monolithic shell into screens and a testable controller | Before 4.8 and Phase 5 screens | Implemented |
 | [ARCH-08](ARCH-08-query-filter-command-dispatch.md) | Per-view filters, query pieces, command handler table | Before 8.3 | Implemented |
-| [ARCH-09](ARCH-09-testing-operations-ci.md) | Scenario fixtures, sanitizer/Clang CI, database operations | Before 9.3 | Partial |
+| [ARCH-09](ARCH-09-testing-operations-ci.md) | Scenario fixtures, sanitizer/Clang CI, database operations | Before 10.3 | Partial |
 
 ## Ordering rules
 
@@ -37,7 +37,7 @@ explicit triggers.
   audit events, so Phase 8 history can open the affected record.
 - ARCH-08 is a Phase 8 prerequisite, not a blocker for the Phase 5 project
   screens. ARCH-09 scenario fixtures should be extended alongside feature work;
-  its remaining operational-failure checks gate the listed Phase 9 review tasks.
+  its remaining operational-failure checks gate the listed Phase 10 review tasks.
 - Advanced filtering, custom fields, inventory, attachments, multi-currency
   conversion, and export remain explicitly deferred by the product roadmap.
 
