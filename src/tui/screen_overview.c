@@ -1,6 +1,10 @@
 #include "tui/shell_internal.h"
 
+#include "core/text.h"
+
 static constexpr unsigned FIRST_OVERVIEW_ROW = 2;
+static const char OVERVIEW_EMPTY[] = "No records";
+static const char OVERVIEW_UNAVAILABLE[] = "Unavailable";
 
 unsigned overview_viewport_rows(const unsigned body_rows)
 {
@@ -11,11 +15,52 @@ static void format_count(char *const value, const size_t size, const apl_status 
                          const size_t count, const char *const singular, const char *const plural)
 {
     if (status != APL_OK) {
-        (void)snprintf(value, size, "Unavailable");
+        apl_text_copy(value, size, OVERVIEW_UNAVAILABLE);
     } else if (count == 0) {
-        (void)snprintf(value, size, "No %s", plural);
+        apl_text_copy(value, size, OVERVIEW_EMPTY);
     } else {
         (void)snprintf(value, size, "%zu %s", count, count == 1 ? singular : plural);
+    }
+}
+
+static void load_season_overview(const shell_state *const state, const int64_t team_id,
+                                 char *const value, const size_t size)
+{
+    if (state->selected_season_id > 0) {
+        apl_season selected = {};
+        const apl_status status = apl_season_service_get(
+            state->app, team_id, state->selected_season_id, &selected, nullptr);
+        apl_text_copy(value, size,
+                      status != APL_OK         ? OVERVIEW_UNAVAILABLE
+                      : selected.meta.archived ? "Unselected"
+                                               : selected.label);
+        return;
+    }
+
+    apl_season *seasons = nullptr;
+    size_t count = 0;
+    const apl_status status =
+        apl_season_service_list(state->app, team_id, false, &seasons, &count, nullptr);
+    apl_text_copy(value, size,
+                  status != APL_OK ? OVERVIEW_UNAVAILABLE
+                  : count == 0     ? OVERVIEW_EMPTY
+                                   : "Unselected");
+    apl_season_service_free_list(seasons);
+}
+
+static void load_money_overview(const shell_state *const state, const int64_t team_id,
+                                char *const value, const size_t size)
+{
+    apl_ledger_totals totals = {};
+    if (state->active_team.currency[0] == '\0') {
+        apl_text_copy(value, size, "Set currency");
+    } else if (apl_ledger_service_totals(state->app, team_id, "", "", "", &totals, nullptr) !=
+               APL_OK) {
+        apl_text_copy(value, size, OVERVIEW_UNAVAILABLE);
+    } else if (totals.entry_count == 0) {
+        apl_text_copy(value, size, OVERVIEW_EMPTY);
+    } else {
+        (void)apl_money_format(&totals.balance, value, size);
     }
 }
 
@@ -27,9 +72,9 @@ static void load_event_overview(const apl_app *const app, const int64_t team_id,
     size_t count = 0;
     const apl_status status = apl_event_service_search(app, &filter, &events, &count, nullptr);
     if (status != APL_OK) {
-        (void)snprintf(value, size, "Unavailable");
+        apl_text_copy(value, size, OVERVIEW_UNAVAILABLE);
     } else if (count == 0) {
-        (void)snprintf(value, size, "No events");
+        apl_text_copy(value, size, OVERVIEW_EMPTY);
     } else {
         char today[APL_REFERENCE_DATE_MAX] = "";
         apl_reference_date_today_minus_days(0, today, sizeof(today));
@@ -60,30 +105,8 @@ void load_active_overview(shell_state *const state)
     format_count(state->overview_values[OVERVIEW_PEOPLE], size, status, count, "driver", "drivers");
     apl_driver_service_free_list(drivers);
 
-    char *const seasons = state->overview_values[OVERVIEW_SEASONS];
-    apl_season selected = {};
-    if (state->selected_season_id == 0) {
-        (void)snprintf(seasons, size, "None selected");
-    } else if (apl_season_service_get(state->app, team_id, state->selected_season_id, &selected,
-                                      nullptr) != APL_OK) {
-        (void)snprintf(seasons, size, "Unavailable");
-    } else {
-        (void)snprintf(seasons, size, "%s",
-                       selected.meta.archived ? "None selected" : selected.label);
-    }
-
-    char *const money = state->overview_values[OVERVIEW_MONEY];
-    apl_ledger_totals totals = {};
-    if (state->active_team.currency[0] == '\0') {
-        (void)snprintf(money, size, "Set currency");
-    } else if (apl_ledger_service_totals(state->app, team_id, "", "", "", &totals, nullptr) !=
-               APL_OK) {
-        (void)snprintf(money, size, "Unavailable");
-    } else if (totals.entry_count == 0) {
-        (void)snprintf(money, size, "No entries");
-    } else {
-        (void)apl_money_format(&totals.balance, money, size);
-    }
+    load_season_overview(state, team_id, state->overview_values[OVERVIEW_SEASONS], size);
+    load_money_overview(state, team_id, state->overview_values[OVERVIEW_MONEY], size);
 
     apl_project *projects = nullptr;
     const apl_project_filter project_filter = {.team_id = team_id};
@@ -102,10 +125,27 @@ void load_active_overview(shell_state *const state)
 }
 
 static const char *const OVERVIEW_LABELS[OVERVIEW_ROW_COUNT] = {
-    [OVERVIEW_PEOPLE] = "People", [OVERVIEW_SEASONS] = "Seasons",
-    [OVERVIEW_MONEY] = "Money",   [OVERVIEW_DEVELOPMENT] = "Development",
-    [OVERVIEW_PARTS] = "Parts",   [OVERVIEW_EVENTS] = "Events",
+    [OVERVIEW_PEOPLE] = "People",       [OVERVIEW_SEASONS] = "Seasons",
+    [OVERVIEW_MONEY] = "Money balance", [OVERVIEW_DEVELOPMENT] = "Development",
+    [OVERVIEW_PARTS] = "Parts",         [OVERVIEW_EVENTS] = "Events & Outcomes",
 };
+
+static const char *overview_label(const size_t index, const unsigned width)
+{
+    if (width < 32) {
+        switch ((overview_row)index) {
+        case OVERVIEW_MONEY:
+            return "Money";
+        case OVERVIEW_DEVELOPMENT:
+            return apl_tui_section_short_label(APL_TUI_SECTION_DEVELOPMENT);
+        case OVERVIEW_EVENTS:
+            return apl_tui_section_short_label(APL_TUI_SECTION_EVENTS);
+        default:
+            break;
+        }
+    }
+    return OVERVIEW_LABELS[index];
+}
 
 void load_all_teams_overview(shell_state *const state)
 {
@@ -149,6 +189,7 @@ void draw_overview(shell_state *const state)
     if (body == nullptr || !draw_overview_scope(state, body)) {
         return;
     }
+    const unsigned width = apl_tui_frame_layout(&state->frame)->body.cols;
 
     const size_t visible = apl_tui_list_visible_count(&state->list);
     for (size_t row = 0; row < visible; ++row) {
@@ -163,7 +204,8 @@ void draw_overview(shell_state *const state)
                                            : (team->meta.archived ? "Archived: " : "");
             (void)snprintf(line, sizeof(line), "%c %s%s", marker, status, team->name);
         } else {
-            (void)snprintf(line, sizeof(line), "%c %s: %s", marker, OVERVIEW_LABELS[index],
+            const char *const label = overview_label(index, width);
+            (void)snprintf(line, sizeof(line), "%c %s: %s", marker, label,
                            state->overview_values[index]);
         }
         apl_tui_theme_apply(&state->theme, body,
