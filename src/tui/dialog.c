@@ -179,10 +179,11 @@ size_t apl_tui_dialog_literal_row_length(const char *const text, const unsigned 
     while ((width == 0 || bytes < width) && text[bytes] != '\n' && text[bytes] != '\0') {
         ++bytes;
     }
+    const size_t limit = bytes;
     while (bytes > 0 && ((unsigned char)text[bytes] & 0xc0U) == 0x80U) {
         --bytes;
     }
-    return bytes > 0 ? bytes : width;
+    return bytes > 0 ? bytes : limit;
 }
 
 static const char *next_message_row(const apl_tui_dialog *const dialog, const char *const line)

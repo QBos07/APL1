@@ -25,7 +25,7 @@ goes directly to the normal money review. It still waits for confirmation.
 | 8.12 | Select a row without opening it | `select [row]` | One-based row number in the current list, including linked costs, fitment and correction history. |
 | 8.12 | Overview menu: active team, all teams | `overview active`, `overview all` | Active-team summaries and an explicit all-teams directory. Opening a team from the directory preserves the active team. |
 | 9 | Overview links: People, Seasons, Money, Development, Parts, Events, team details | `driver list`, `season list`, `money list`, `view development`, `view parts`, `view events`, `team show <id>` | Use the same destination views. Include archived teams in the Teams directory before targeting an archived team by command. |
-| 8.12 | Settings menu: database information | `settings database` | Same read-only information dialog. |
+| 8.12 | Settings menu: database information | `settings database`, `view settings` | Same read-only dialog with the open database path and schema version. |
 | 8.12 | Help menu: keyboard/mouse, command help; About/version; quit | `help keys`, `help [command]`, `about`, `version`, `quit` | Same information dialogs and quit behavior. |
 | 8.7 | Teams list, open team, switch via picker or explicit target | `team list`, `team show [ID]`, `team switch [name-or-ID]` | Team directory; switching may require a choice and changes active scope only after acceptance. |
 | 8.7 | Search and clear, include archived teams | `team search`, `team clear`, `team archived` | Team directory; retains archive setting when clearing search. |

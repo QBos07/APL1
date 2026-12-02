@@ -3,6 +3,7 @@
 #include "core/text.h"
 
 static constexpr unsigned FIRST_OVERVIEW_ROW = 2;
+static constexpr size_t OVERVIEW_LINE_SIZE = 256;
 static const char OVERVIEW_EMPTY[] = "No records";
 static const char OVERVIEW_UNAVAILABLE[] = "Unavailable";
 
@@ -147,6 +148,22 @@ static const char *overview_label(const size_t index, const unsigned width)
     return OVERVIEW_LABELS[index];
 }
 
+static void draw_overview_line(struct ncplane *const body, const int row, const unsigned width,
+                               const char *const text)
+{
+    if (strlen(text) <= width) {
+        apl_tui_frame_draw_line(body, row, text);
+        return;
+    }
+
+    static const char ellipsis[] = "\xe2\x80\xa6";
+    char clipped[OVERVIEW_LINE_SIZE + sizeof(ellipsis)];
+    apl_text_copy(clipped, sizeof(clipped), text);
+    const size_t length = apl_tui_text_truncate_utf8(clipped, width - 1);
+    memcpy(clipped + length, ellipsis, sizeof(ellipsis));
+    (void)ncplane_putstr_yx(body, row, 0, clipped);
+}
+
 void load_all_teams_overview(shell_state *const state)
 {
     apl_team_service_free_list(state->overview_teams);
@@ -157,11 +174,12 @@ void load_all_teams_overview(shell_state *const state)
     apl_tui_list_set_count(&state->list, count);
 }
 
-static bool draw_overview_scope(const shell_state *const state, struct ncplane *const body)
+static bool draw_overview_scope(const shell_state *const state, struct ncplane *const body,
+                                const unsigned width)
 {
     apl_tui_frame_draw_line(body, 0, "Overview");
     if (state->screen == SHELL_SCREEN_OVERVIEW_ALL) {
-        apl_tui_frame_draw_line(body, 1, "All teams");
+        apl_tui_frame_draw_line(body, 1, "All teams (* active)");
         if (state->overview_teams_unavailable) {
             apl_tui_frame_draw_line(body, 2, "Teams unavailable.");
         } else if (state->list.count == 0) {
@@ -179,23 +197,26 @@ static bool draw_overview_scope(const shell_state *const state, struct ncplane *
 
     char scope[sizeof(state->active_team.name) + sizeof("Active team: ")];
     (void)snprintf(scope, sizeof(scope), "Active team: %s", state->active_team.name);
-    apl_tui_frame_draw_line(body, 1, scope);
+    draw_overview_line(body, 1, width, scope);
     return true;
 }
 
 void draw_overview(shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
-    if (body == nullptr || !draw_overview_scope(state, body)) {
+    if (body == nullptr) {
         return;
     }
     const unsigned width = apl_tui_frame_layout(&state->frame)->body.cols;
+    if (!draw_overview_scope(state, body, width)) {
+        return;
+    }
 
     const size_t visible = apl_tui_list_visible_count(&state->list);
     for (size_t row = 0; row < visible; ++row) {
         const size_t index = state->list.offset + row;
         const bool selected = index == state->list.selected;
-        char line[256];
+        char line[OVERVIEW_LINE_SIZE];
         const char marker = selected ? '>' : ' ';
         if (state->screen == SHELL_SCREEN_OVERVIEW_ALL) {
             const apl_team *const team = &state->overview_teams[index];
@@ -212,7 +233,7 @@ void draw_overview(shell_state *const state)
                             selected && state->focus.region == APL_TUI_FOCUS_BODY
                                 ? APL_TUI_ROLE_SELECTION
                                 : APL_TUI_ROLE_BODY);
-        apl_tui_frame_draw_line(body, (int)(FIRST_OVERVIEW_ROW + row), line);
+        draw_overview_line(body, (int)(FIRST_OVERVIEW_ROW + row), width, line);
     }
     apl_tui_theme_reset(body);
 }

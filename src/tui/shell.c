@@ -447,7 +447,7 @@ static void draw_team_switcher(shell_state *const state)
 static const char *context_key_hint(const shell_state *const state)
 {
     if (state->section == APL_TUI_SECTION_OVERVIEW && state->list.count > 0) {
-        return "Up/Down | Enter open";
+        return "Enter open | Up/Down";
     }
     if (state->section == APL_TUI_SECTION_PEOPLE) {
         return (state->screen == SHELL_SCREEN_PERSON_DETAIL)

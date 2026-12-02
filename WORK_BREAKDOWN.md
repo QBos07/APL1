@@ -319,9 +319,15 @@ application/database information accurate and discoverable.
 - [x] **9.9 Remove dead-end menu entries.** Remove or disable the unavailable Season overview and Preferences options unless their functionality is implemented; remove the corresponding placeholder handlers. [Work item](work-items/phase-9/9.9-remove-dead-end-menu-items.md)
 - [x] **9.10 Verify menu routes and version.** Check each remaining menu action, including About, Version, and Database information, and fix any route that does not reach its named view. [Work item](work-items/phase-9/9.10-menu-route-verification.md)
 - [x] **9.11 Normalize overview empty states and labels.** Make terminology and no-data messaging consistent across the overview rows. [Work item](work-items/phase-9/9.11-overview-labels-empty-states.md)
-- [ ] **9.12 Test overview layout and scope.** Cover empty/populated records, team isolation, summary navigation, keyboard/mouse use, and narrow terminal sizes. [Work item](work-items/phase-9/9.12-overview-layout-scope-tests.md)
+- [x] **9.12 Test overview layout and scope.** Cover empty/populated records, team isolation, summary navigation, keyboard/mouse use, and narrow terminal sizes. [Work item](work-items/phase-9/9.12-overview-layout-scope-tests.md)
 
 **Gate:** both overview actions display truthful, useful data with explicit scope; menu entries do not lead to dead ends; version and actual database information are accessible and accurate.
+
+**Verification:** CTest passes with Clang 21 and GCC 15. The TUI tests cover
+both overview scopes, missing versus unavailable data, every summary link and
+menu route, scope preservation, and database metadata errors. The xterm smoke
+test exercises keyboard and mouse navigation and verifies overview clipping and
+database-path scrolling at 40×10.
 
 ## Phase 10 — MVP review and stability
 

@@ -62,6 +62,14 @@ Test(tui_dialog, literal_message_scrolls_without_dropping_path_bytes)
     }
     apl_tui_dialog_scroll_message(&dialog, -20);
     cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), path);
+
+    apl_tui_dialog_open_error(&dialog, "Database information", "Schema\n\nPath:\nfile");
+    dialog.literal_message_width = 9;
+    apl_tui_dialog_scroll_message(&dialog, 1);
+    const char *const blank = apl_tui_dialog_visible_message(&dialog);
+    cr_assert_eq(apl_tui_dialog_literal_row_length(blank, dialog.literal_message_width), 0);
+    apl_tui_dialog_scroll_message(&dialog, 2);
+    cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), "file");
 }
 
 Test(tui_dialog, form_collects_values_and_requires_required_fields)

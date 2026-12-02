@@ -3,6 +3,7 @@
 
 #include <criterion/criterion.h>
 
+#include "db_fixture.h"
 #include "db/migrations.h"
 #include "tui/shell_internal.h"
 #include "test_support.h"
@@ -30,8 +31,8 @@ Test(shell_controller, database_information_shows_the_open_filename)
     cr_assert_not_null(strstr(state.dialog.message, schema));
 
     cr_assert_eq(sqlite3_exec(apl_db_handle(&app.db),
-                             "ALTER TABLE apl_schema_migrations RENAME COLUMN version TO invalid",
-                             nullptr, nullptr, nullptr),
+                              "ALTER TABLE apl_schema_migrations RENAME COLUMN version TO invalid",
+                              nullptr, nullptr, nullptr),
                  SQLITE_OK);
     execute_shell_command(&state, "view settings");
     cr_assert_not_null(strstr(state.dialog.message, "Unavailable: cannot read schema version"));
@@ -62,8 +63,8 @@ Test(shell_controller, overview_summarizes_people_season_and_money)
     cr_assert_str_eq(state.overview_values[OVERVIEW_MONEY], "Set currency");
 
     apl_season season = {};
-    cr_assert_eq(apl_season_service_create(&app, state.active_team.id, "2026", "2026-01-01", "",
-                                           "", &season, &error),
+    cr_assert_eq(apl_season_service_create(&app, state.active_team.id, "2026", "2026-01-01", "", "",
+                                           &season, &error),
                  APL_OK);
     execute_shell_command(&state, "overview active");
     cr_assert_str_eq(state.overview_values[OVERVIEW_SEASONS], "Unselected");
@@ -76,7 +77,7 @@ Test(shell_controller, overview_summarizes_people_season_and_money)
     cr_assert_str_eq(state.overview_values[OVERVIEW_MONEY], "No records");
     apl_ledger_entry entry = {};
     cr_assert_eq(apl_ledger_service_post_opening(&app, state.active_team.id, "0.00", "2026-01-01",
-                                                "Opening", "Opening balance", &entry, &error),
+                                                 "Opening", "Opening balance", &entry, &error),
                  APL_OK);
     execute_shell_command(&state, "overview active");
     cr_assert_str_eq(state.overview_values[OVERVIEW_SEASONS], "2026");
@@ -95,6 +96,144 @@ Test(shell_controller, overview_summarizes_people_season_and_money)
     apl_team_service_free_list(state.teams);
     apl_app_stop(&app);
     cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
+}
+
+Test(shell_controller, overview_scopes_records_and_routes_every_summary_at_minimum_size)
+{
+    apl_test_db db = {};
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_db_open(&db, &error), APL_OK);
+    apl_app app = {.db = db.connection};
+    shell_state state = {.app = &app, .section = APL_TUI_SECTION_TEAMS};
+    const apl_tui_layout layout = apl_tui_layout_compute(APL_TUI_MIN_ROWS, APL_TUI_MIN_COLS);
+    const unsigned viewport = overview_viewport_rows(layout.body.rows);
+    cr_assert_eq(viewport, 5);
+
+    execute_shell_command(&state, "overview active");
+    cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ACTIVE);
+    cr_assert_eq(state.list.count, 0);
+    execute_shell_command(&state, "overview all");
+    cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ALL);
+    cr_assert_eq(state.list.count, 0);
+    cr_assert_not(state.overview_teams_unavailable);
+
+    apl_team alpha = {}, beta = {}, archived = {};
+    cr_assert_eq(apl_team_service_create(&app, "Alpha", "", &alpha, &error), APL_OK);
+    cr_assert_eq(apl_team_service_create(&app, "Beta", "", &beta, &error), APL_OK);
+    cr_assert_eq(apl_team_service_create(&app, "Archived", "", &archived, &error), APL_OK);
+    cr_assert_eq(apl_team_service_archive(&app, archived.id, &archived, &error), APL_OK);
+    cr_assert_eq(apl_team_service_set_currency(&app, alpha.id, "GBP", &alpha, &error), APL_OK);
+    cr_assert_eq(apl_team_service_set_currency(&app, beta.id, "EUR", &beta, &error), APL_OK);
+    apl_ledger_entry entry = {};
+    cr_assert_eq(apl_ledger_service_post_income(&app, alpha.id, "12.30", "2026-01-01", "Prize",
+                                                "Alpha income", &entry, &error),
+                 APL_OK);
+    apl_driver driver = {};
+    apl_membership period = {};
+    cr_assert_eq(apl_driver_service_create(&app, "Alpha Driver", "", "", &driver, &error), APL_OK);
+    cr_assert_eq(apl_membership_service_create(&app, alpha.id, driver.id, "2026-01-01", "", "", "",
+                                               &period, &error),
+                 APL_OK);
+    apl_season season = {};
+    cr_assert_eq(
+        apl_season_service_create(&app, alpha.id, "Alpha Season", "", "", "", &season, &error),
+        APL_OK);
+    apl_project project = {};
+    cr_assert_eq(apl_project_service_create(&app, alpha.id, "Alpha Project", "", "", "", "", "", 0,
+                                            0, "", &project, &error),
+                 APL_OK);
+    apl_part_type type = {};
+    apl_part_unit unit = {};
+    cr_assert_eq(
+        apl_part_type_service_create(&app, alpha.id, "Aero", "Wing", "", "", &type, &error),
+        APL_OK);
+    cr_assert_eq(apl_part_unit_service_create(&app, alpha.id, type.id, "Alpha Wing", "", "", "",
+                                              &unit, &error),
+                 APL_OK);
+    apl_event event = {};
+    cr_assert_eq(apl_event_service_create(&app, alpha.id, 0, "Alpha Later", "9999-12-31", "", "",
+                                          &event, &error),
+                 APL_OK);
+    cr_assert_eq(apl_event_service_create(&app, alpha.id, 0, "Alpha Next", "9999-01-01", "", "",
+                                          &event, &error),
+                 APL_OK);
+    cr_assert_eq(apl_event_service_create(&app, beta.id, 0, "Beta Earlier", "2000-01-01", "", "",
+                                          &event, &error),
+                 APL_OK);
+    cr_assert_eq(apl_event_service_create(&app, beta.id, 0, "Beta Recent", "2000-02-01", "", "",
+                                          &event, &error),
+                 APL_OK);
+
+    perform_set_active(&state, alpha.id, &error);
+    cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ALL);
+    cr_assert_eq(state.list.count, 3);
+    cr_assert_eq(state.overview_teams[0].id, alpha.id);
+    cr_assert_eq(state.overview_teams[1].id, beta.id);
+    cr_assert(state.overview_teams[2].meta.archived);
+    apl_tui_list_set_viewport_rows(&state.list, viewport);
+    handle_overview_mouse(&state, NCKEY_BUTTON1, 3);
+    cr_assert_eq(state.screen, SHELL_SCREEN_TEAM_DETAIL);
+    cr_assert_eq(state.detail.id, beta.id);
+    cr_assert_eq(active_team_id(&state), alpha.id);
+    apl_team persisted = {};
+    apl_active_team_status active_status = APL_ACTIVE_TEAM_NONE;
+    cr_assert_eq(apl_team_service_active(&app, &persisted, &active_status, &error), APL_OK);
+    cr_assert_eq(persisted.id, alpha.id);
+
+    state.selected_season_id = season.id;
+    execute_shell_command(&state, "overview active");
+    cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ACTIVE);
+    cr_assert_str_eq(state.overview_values[OVERVIEW_PEOPLE], "1 driver");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_SEASONS], "Alpha Season");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_MONEY], "GBP 12.30");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_DEVELOPMENT], "1 project");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_PARTS], "1 unit");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_EVENTS], "9999-01-01 Alpha Next");
+    perform_set_active(&state, alpha.id, &error);
+    cr_assert_eq(state.selected_season_id, season.id);
+
+    const shell_screen destinations[] = {
+        [OVERVIEW_PEOPLE] = SHELL_SCREEN_PEOPLE_LIST,
+        [OVERVIEW_SEASONS] = SHELL_SCREEN_SEASON_LIST,
+        [OVERVIEW_MONEY] = SHELL_SCREEN_MONEY_LIST,
+        [OVERVIEW_DEVELOPMENT] = SHELL_SCREEN_PROJECT_LIST,
+        [OVERVIEW_PARTS] = SHELL_SCREEN_PARTS_FITMENT,
+        [OVERVIEW_EVENTS] = SHELL_SCREEN_EVENT_LIST,
+    };
+    for (size_t index = 0; index < APL_COUNT_OF(destinations); ++index) {
+        execute_shell_command(&state, "overview active");
+        apl_tui_list_set_viewport_rows(&state.list, viewport);
+        handle_body_input(&state, NCKEY_HOME);
+        for (size_t step = 0; step < index; ++step) {
+            handle_body_input(&state, NCKEY_DOWN);
+        }
+        cr_assert(apl_tui_list_index_visible(&state.list, index));
+        handle_body_input(&state, NCKEY_ENTER);
+        cr_assert_eq(state.screen, destinations[index]);
+        cr_assert_eq(active_team_id(&state), alpha.id);
+    }
+
+    execute_shell_command(&state, "overview active");
+    perform_set_active(&state, beta.id, &error);
+    cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ACTIVE);
+    cr_assert_eq(active_team_id(&state), beta.id);
+    cr_assert_eq(state.selected_season_id, 0);
+    for (size_t index = OVERVIEW_PEOPLE; index < OVERVIEW_EVENTS; ++index) {
+        cr_assert_str_eq(state.overview_values[index], "No records");
+    }
+    cr_assert_str_eq(state.overview_values[OVERVIEW_EVENTS], "2000-02-01 Beta Recent");
+
+    app.db = (apl_db_connection){};
+    execute_shell_command(&state, "overview active");
+    for (size_t index = 0; index < OVERVIEW_ROW_COUNT; ++index) {
+        cr_assert_str_eq(state.overview_values[index], "Unavailable");
+    }
+
+    free_reference_lists(&state);
+    apl_team_service_free_list(state.overview_teams);
+    apl_team_service_free_list(state.teams);
+    cr_assert_eq(apl_test_db_close(&db, &error), APL_OK);
 }
 
 Test(shell_controller, history_filter_counts_include_all)

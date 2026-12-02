@@ -51,7 +51,7 @@ class Smoke:
         self.args = args
         self.events: list[str] = []
         self.temp_dir = Path(tempfile.mkdtemp(prefix="apl1-smoke-"))
-        self.database_path = self.temp_dir / "smoke.sqlite3"
+        self.database_path = self.temp_dir.resolve() / "overview  database.sqlite3"
         self.status_path = self.temp_dir / "app.status"
         self.xterm_log = self.temp_dir / "xterm.log"
         self.xvfb_log = self.temp_dir / "xvfb.log"
@@ -183,20 +183,11 @@ class Smoke:
             if char < " ":
                 index += 1
                 continue
-            # Decode one UTF-8 code point and place it in one cell.
-            step = 1
-            byte = ord(char)
-            if byte >= 0xF0:
-                step = 4
-            elif byte >= 0xE0:
-                step = 3
-            elif byte >= 0xC0:
-                step = 2
-            cell = raw[index : index + step]
+            # read_xterm_log has already decoded UTF-8.
             if 0 <= row < height and 0 <= column < width:
-                screen[row][column] = cell
+                screen[row][column] = char
             column = min(width - 1, column + 1)
-            index += step
+            index += 1
 
         rendered = []
         for line in screen:
@@ -748,6 +739,8 @@ class Smoke:
         self.send_keys("Escape")
         self.send_keys("comma")
         self.wait_for_content("comma previous view", ("Overview", "No active team."))
+        self.run_command("overview all")
+        self.wait_for_content("empty all-teams overview", ("All teams", "No teams recorded."))
         self.send_keys("period")
         self.wait_for_content("period next view", ("No teams have been added yet.",))
         self.log("switched tabs by mouse and by the ,/. keys")
@@ -767,12 +760,16 @@ class Smoke:
         self.log("opened contextual keyboard help from the window bar")
 
         self.send_keys("m", "Right", "Right", "Return")
-        self.wait_for_content("database information dialog", ("Database information",))
+        version = self.database_query("SELECT MAX(version) FROM apl_schema_migrations;")[0]
+        schema = f"Schema version: {version}"
+        self.wait_for_content(
+            "database information dialog", ("Database information", schema, str(self.database_path))
+        )
         dialog_screen = self.visible_text()
         if dialog_screen.count("| Database information") != 1:
             self.fail("database information title was rendered more than once")
-        if dialog_screen.count("The SQLite database is chosen at launch with") != 1:
-            self.fail("database information message first line was duplicated")
+        if dialog_screen.count(schema) != 1:
+            self.fail("database schema status was rendered more than once")
         self.send_keys("Escape")
         self.send_keys("Escape")
         self.log("database information dialog rendered its first line once")
@@ -966,7 +963,7 @@ class Smoke:
         self.click_cell(rows - 2, 34)
         self.wait_for_content("Teams search cleared by mouse", ("Ferrari", "McLaren", "Red Bull"))
         self.click_cell(1, 25)
-        self.wait_for_content("team detail opened by mouse", ("Name: Ferrari", "Related records"))
+        self.wait_for_content("team detail opened by mouse", ("Name: Ferrari", "Active-team records"))
         self.send_keys("Escape")
         self.log("season, car, history, and driver-show command routes applied")
 
@@ -1168,6 +1165,37 @@ class Smoke:
             == (0, None),
         )
         self.log("event, session and outcome commands recorded values without filling missing fields")
+        self.run_command("season select 1")
+        self.run_command("overview active")
+        self.wait_for_content(
+            "populated active-team overview",
+            (
+                "Active team: Ferrari",
+                "People: 1 driver",
+                "Seasons: 2026",
+                "Money balance: EUR 800.00",
+                "Development: 1 project",
+                "Parts: 1 unit",
+                "Events & Outcomes: 2026-02-15 Race weekend",
+            ),
+        )
+        self.send_keys("Home", "Down", "Down", "Return")
+        self.wait_for_content(
+            "keyboard overview link opens Money", ("Money: Ferrari", "Balance: EUR 800.00")
+        )
+
+        self.run_command("overview all")
+        self.wait_for_content(
+            "populated all-teams overview",
+            ("All teams (* active)", "* Ferrari", "McLaren", "Red Bull"),
+        )
+        self.click_cell(4, 25)
+        self.wait_for_content(
+            "mouse overview link opens another team", ("Name: McLaren", "Team: Ferrari")
+        )
+        if self.database_query("SELECT active_team_id FROM app_settings WHERE id = 1;") != (1,):
+            self.fail("opening another team from the all-teams overview changed the active team")
+        self.log("overview summaries and directory links preserved the active-team scope")
         self.run_command("tl")
         self.wait_for_content("return to teams after parts", ("Ferrari", "McLaren"))
 
@@ -1278,6 +1306,32 @@ class Smoke:
         if compact_screen.count("Create team") != 1:
             self.fail("compact dialog rendered its title more than once")
         self.send_keys("Escape")
+        self.run_command("overview active")
+        self.wait_for_content(
+            "compact overview", ("Active team: Ferrari", "Money: EUR 800.00", "Enter open")
+        )
+        self.send_keys("End")
+        self.wait_for_content("compact overview scroll and truncation", ("Events: 2026-02-15", "\u2026"))
+        self.click_cell(7, 22)
+        self.wait_for_content("compact mouse summary link", ("Events | Team:", "Search: all"))
+
+        self.click_cell(0, 22)
+        self.wait_for_content("compact Settings menu", ("Database information",))
+        self.send_keys("Return")
+        self.wait_for_content("compact database schema", (schema, "Path:"))
+        path_width = 40 - 18 - 4  # terminal, minus the compact rail and dialog margins
+        path = str(self.database_path)
+        final_index = (len(path) - 1) // path_width
+        final_chunk = path[final_index * path_width:]
+        # Match an entire literal content row, rather than a substring of the
+        # schema version or another path chunk.
+        final_row = f"| {final_chunk.ljust(path_width)} |"
+        if final_row in self.visible_text():
+            self.fail("compact database information showed the end of the path before scrolling")
+        self.send_keys(*(["Down"] * (final_index + 1)))
+        self.wait_for_content("compact database path scroll", (final_row,))
+        self.send_keys("Escape")
+        self.log("compact 40x10 overview scrolling, mouse navigation, and database path scrolling passed")
         self.quit()
         self.check_exit_status()
         self.check_window_cleanup()

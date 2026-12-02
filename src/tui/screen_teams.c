@@ -135,12 +135,12 @@ void perform_set_active(shell_state *const state, const int64_t team_id, apl_err
         return;
     }
     apl_error_init(error);
-    state->selected_season_id = 0;
     if (refresh_active(state, error) != APL_OK) {
         show_error_dialog(state, error);
         return;
     }
     if (team_id != previous_team) {
+        state->selected_season_id = 0;
         const shell_screen previous_screen = state->screen;
         apl_tui_list_set_count(&state->list, 0);
         if (previous_screen == SHELL_SCREEN_SEASON_LIST ||
@@ -378,7 +378,7 @@ void draw_team_detail(shell_state *const state)
     }
 
     ++row;
-    apl_tui_frame_draw_line(body, row++, "Related records");
+    apl_tui_frame_draw_line(body, row++, "Active-team records");
     apl_tui_frame_draw_line(body, row++, "  People: press p");
     apl_tui_frame_draw_line(body, row++, "  Seasons/periods: press o");
     apl_tui_frame_draw_line(body, row++, "  Cars/chassis: press c");
