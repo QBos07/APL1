@@ -289,6 +289,7 @@ add_library(apl_tui STATIC
     src/tui/shell_common.c
     src/tui/shell_commands.c
     src/tui/shell_dialogs.c
+    src/tui/screen_overview.c
     src/tui/screen_teams.c
     src/tui/screen_people.c
     src/tui/screen_references.c

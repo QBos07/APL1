@@ -14,7 +14,7 @@ Test(tui_navigation, labels_and_default_section)
     cr_assert(apl_tui_section_implemented(APL_TUI_SECTION_TEAMS));
     cr_assert(apl_tui_section_implemented(APL_TUI_SECTION_MONEY));
     cr_assert(apl_tui_section_implemented(APL_TUI_SECTION_DEVELOPMENT));
-    cr_assert_not(apl_tui_section_implemented(APL_TUI_SECTION_OVERVIEW));
+    cr_assert(apl_tui_section_implemented(APL_TUI_SECTION_OVERVIEW));
 }
 
 Test(tui_navigation, primary_tabs_exclude_settings)

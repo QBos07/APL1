@@ -747,7 +747,7 @@ class Smoke:
         self.wait_for_content("tab return to Teams", ("No teams have been added yet.",))
         self.send_keys("Escape")
         self.send_keys("comma")
-        self.wait_for_content("comma previous view", ("Overview is not implemented in this phase.",))
+        self.wait_for_content("comma previous view", ("Overview", "No active team."))
         self.send_keys("period")
         self.wait_for_content("period next view", ("No teams have been added yet.",))
         self.log("switched tabs by mouse and by the ,/. keys")

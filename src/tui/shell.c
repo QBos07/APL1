@@ -56,6 +56,9 @@ void set_section(shell_state *const state, const apl_tui_section section)
     apl_error error;
     apl_error_init(&error);
     switch (section) {
+    case APL_TUI_SECTION_OVERVIEW:
+        state->screen = SHELL_SCREEN_OVERVIEW_ACTIVE;
+        break;
     case APL_TUI_SECTION_TEAMS:
         if (refresh_teams(state, active_team_id(state), &error) != APL_OK) {
             show_error_dialog(state, &error);
@@ -115,11 +118,12 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
     switch (action) {
     case APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE:
         set_section(state, APL_TUI_SECTION_OVERVIEW);
-        set_status(state, "Active-team overview is not implemented in this phase.");
+        set_status(state, "Active team overview.");
         apl_tui_focus_set(&state->focus, APL_TUI_FOCUS_BODY);
         return;
     case APL_TUI_MENU_ACTION_OVERVIEW_ALL:
         set_section(state, APL_TUI_SECTION_OVERVIEW);
+        state->screen = SHELL_SCREEN_PLACEHOLDER;
         set_status(state, "All-teams overview is not implemented in this phase.");
         apl_tui_focus_set(&state->focus, APL_TUI_FOCUS_BODY);
         return;
@@ -454,6 +458,7 @@ static const char *context_key_hint(const shell_state *const state)
     case SHELL_SCREEN_HISTORY_LIST:
         return "Enter detail | o open | a team | f type | d preset | D dates | c clear";
     case SHELL_SCREEN_PLACEHOLDER:
+    case SHELL_SCREEN_OVERVIEW_ACTIVE:
     case SHELL_SCREEN_PEOPLE_LIST:
     case SHELL_SCREEN_PERSON_DETAIL:
     case SHELL_SCREEN_MONEY_LIST:
@@ -717,7 +722,9 @@ static void draw_screen(shell_state *const state)
     draw_tab_rail(state);
     draw_team_switcher(state);
 
-    if (state->section == APL_TUI_SECTION_PEOPLE) {
+    if (state->screen == SHELL_SCREEN_OVERVIEW_ACTIVE) {
+        draw_overview(state);
+    } else if (state->section == APL_TUI_SECTION_PEOPLE) {
         if (state->screen == SHELL_SCREEN_PERSON_DETAIL) {
             draw_person_detail(state);
         } else {
@@ -785,6 +792,7 @@ static void draw_screen(shell_state *const state)
             draw_car_detail(state);
             break;
         case SHELL_SCREEN_PLACEHOLDER:
+        case SHELL_SCREEN_OVERVIEW_ACTIVE:
         case SHELL_SCREEN_PEOPLE_LIST:
         case SHELL_SCREEN_PERSON_DETAIL:
         case SHELL_SCREEN_HISTORY_LIST:
@@ -2524,6 +2532,7 @@ void handle_body_input(shell_state *const state, const uint32_t id)
         handle_car_detail_input(state, id);
         break;
     case SHELL_SCREEN_PLACEHOLDER:
+    case SHELL_SCREEN_OVERVIEW_ACTIVE:
     case SHELL_SCREEN_PEOPLE_LIST:
     case SHELL_SCREEN_PERSON_DETAIL:
     case SHELL_SCREEN_HISTORY_LIST:

@@ -73,6 +73,7 @@ typedef enum shell_screen {
     SHELL_SCREEN_SESSION_DETAIL,
     SHELL_SCREEN_OUTCOME_HISTORY,
     SHELL_SCREEN_OUTCOME_REVIEW,
+    SHELL_SCREEN_OVERVIEW_ACTIVE,
     SHELL_SCREEN_PLACEHOLDER,
 } shell_screen;
 
@@ -387,6 +388,7 @@ unsigned money_form_error_field(const apl_error *error);
 unsigned budget_form_error_field(const apl_error *error);
 apl_status refresh_active(shell_state *state, apl_error *error);
 void sync_status_context(shell_state *state);
+void draw_overview(shell_state *state);
 apl_status detect_any_teams(shell_state *state, apl_error *error);
 int64_t active_team_id(const shell_state *state);
 apl_status refresh_teams(shell_state *state, int64_t preferred_id, apl_error *error);
