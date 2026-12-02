@@ -3,6 +3,7 @@
 
 #include <criterion/criterion.h>
 
+#include "db/migrations.h"
 #include "tui/shell_internal.h"
 #include "test_support.h"
 
@@ -22,7 +23,22 @@ Test(shell_controller, database_information_shows_the_open_filename)
     cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_DATABASE_INFO);
     cr_assert_not_null(strstr(state.dialog.message, apl_db_filename(&app.db)));
     cr_assert_not_null(strstr(state.dialog.message, filename));
+    int version = 0;
+    cr_assert_eq(apl_db_current_version(&app.db, &version, &error), APL_OK);
+    char schema[64];
+    (void)snprintf(schema, sizeof(schema), "Schema version: %d", version);
+    cr_assert_not_null(strstr(state.dialog.message, schema));
+
+    cr_assert_eq(sqlite3_exec(apl_db_handle(&app.db),
+                             "ALTER TABLE apl_schema_migrations RENAME COLUMN version TO invalid",
+                             nullptr, nullptr, nullptr),
+                 SQLITE_OK);
+    handle_menu_action(&state, APL_TUI_MENU_ACTION_DATABASE_INFO);
+    cr_assert_not_null(strstr(state.dialog.message, "Unavailable: cannot read schema version"));
+    cr_assert_not_null(strstr(state.dialog.message, filename));
     apl_app_stop(&app);
+    handle_menu_action(&state, APL_TUI_MENU_ACTION_DATABASE_INFO);
+    cr_assert_str_eq(state.dialog.message, "Schema version:\nUnavailable\n\nPath:\nUnavailable");
     cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
 }
 

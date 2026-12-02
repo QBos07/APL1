@@ -16,6 +16,7 @@
 #include "app/season_service.h"
 #include "app/team_service.h"
 #include "app/version.h"
+#include "db/migrations.h"
 #include "domain/ledger.h"
 #include "domain/record.h"
 #include "tui/action.h"
@@ -128,36 +129,52 @@ void switch_section(shell_state *const state, const bool forward)
                                : apl_tui_section_previous(state->section));
 }
 
-static void show_database_information(shell_state *const state)
+static bool format_database_path(const char *const path, char *const buffer, const size_t size)
 {
-    const char *path = state->app != nullptr ? apl_db_filename(&state->app->db) : nullptr;
-    if (path == nullptr) {
-        path = "Unavailable";
-    }
-
-    char message[APL_TUI_DIALOG_MESSAGE_MAX] = "Path:\n";
-    size_t length = strlen(message);
+    size_t length = 0;
     for (const unsigned char *cursor = (const unsigned char *)path; *cursor != '\0'; ++cursor) {
         if (*cursor < ' ' || *cursor == 0x7f) {
             const int written =
-                snprintf(message + length, sizeof(message) - length, "\\x%02X", (unsigned)*cursor);
-            if (written < 0 || (size_t)written >= sizeof(message) - length) {
-                length = sizeof(message);
-                break;
+                snprintf(buffer + length, size - length, "\\x%02X", (unsigned)*cursor);
+            if (written < 0 || (size_t)written >= size - length) {
+                return false;
             }
             length += (size_t)written;
         } else {
-            message[length++] = (char)*cursor;
-            if (length == sizeof(message)) {
-                break;
+            if (length + 1 >= size) {
+                return false;
             }
+            buffer[length++] = (char)*cursor;
         }
     }
-    if (length < sizeof(message)) {
-        message[length] = '\0';
+    buffer[length] = '\0';
+    return true;
+}
+
+static void show_database_information(shell_state *const state)
+{
+    const apl_db_connection *const db = state->app != nullptr ? &state->app->db : nullptr;
+    const char *const path = apl_db_filename(db);
+    char message[APL_TUI_DIALOG_MESSAGE_MAX];
+    int version = 0;
+    apl_error error;
+    apl_error_init(&error);
+    if (apl_db_handle(db) == nullptr) {
+        (void)snprintf(message, sizeof(message), "Schema version:\nUnavailable\n\nPath:\n");
+    } else if (apl_db_current_version(db, &version, &error) != APL_OK) {
+        (void)snprintf(message, sizeof(message), "Schema version:\nUnavailable: %s\n\nPath:\n",
+                       apl_error_message(&error));
+    } else {
+        (void)snprintf(message, sizeof(message), "Schema version: %d\n\nPath:\n", version);
     }
-    show_info_dialog(state, "Database information",
-                     length < sizeof(message) ? message : "Path unavailable: too long to display.");
+
+    const size_t length = strlen(message);
+    if (!format_database_path(path != nullptr ? path : "Unavailable", message + length,
+                              sizeof(message) - length)) {
+        (void)snprintf(message + length, sizeof(message) - length,
+                       "Unavailable: too long to display.");
+    }
+    show_info_dialog(state, "Database information", message);
     state->dialog_context = SHELL_DIALOG_CONTEXT_DATABASE_INFO;
     set_status(state, "Database information.");
 }
