@@ -50,26 +50,48 @@ Test(tui_dialog, literal_message_scrolls_without_dropping_path_bytes)
     const char path[] = "/a  b/fi\xc3\xa9lename.sqlite3";
     apl_tui_dialog dialog;
     apl_tui_dialog_open_error(&dialog, "Database information", path);
-    dialog.literal_message_width = 9;
-    cr_assert_eq(apl_tui_dialog_literal_row_length(dialog.message, 9), 8);
+    dialog.message_wrap = APL_TUI_MESSAGE_LITERAL;
+    apl_tui_dialog_set_message_viewport(&dialog, 9, 1);
+    size_t length = 0;
+    (void)apl_tui_dialog_message_row(&dialog, dialog.message, &length);
+    cr_assert_eq(length, 8);
 
     size_t offset = 0;
     while (path[offset] != '\0') {
         const char *const visible = apl_tui_dialog_visible_message(&dialog);
         cr_assert_str_eq(visible, path + offset);
-        offset += apl_tui_dialog_literal_row_length(visible, dialog.literal_message_width);
+        const char *const next = apl_tui_dialog_message_row(&dialog, visible, &length);
+        offset += (size_t)(next - visible);
         apl_tui_dialog_scroll_message(&dialog, 1);
     }
     apl_tui_dialog_scroll_message(&dialog, -20);
     cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), path);
 
     apl_tui_dialog_open_error(&dialog, "Database information", "Schema\n\nPath:\nfile");
-    dialog.literal_message_width = 9;
+    dialog.message_wrap = APL_TUI_MESSAGE_LITERAL;
+    apl_tui_dialog_set_message_viewport(&dialog, 9, 1);
     apl_tui_dialog_scroll_message(&dialog, 1);
     const char *const blank = apl_tui_dialog_visible_message(&dialog);
-    cr_assert_eq(apl_tui_dialog_literal_row_length(blank, dialog.literal_message_width), 0);
+    (void)apl_tui_dialog_message_row(&dialog, blank, &length);
+    cr_assert_eq(length, 0);
     apl_tui_dialog_scroll_message(&dialog, 2);
     cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), "file");
+}
+
+Test(tui_dialog, reference_message_wraps_words_and_stops_at_the_last_full_page)
+{
+    apl_tui_dialog dialog;
+    apl_tui_dialog_open_error(&dialog, "Help", "First\nOne two three four\n\nLast");
+    dialog.message_wrap = APL_TUI_MESSAGE_WORDS;
+    apl_tui_dialog_set_message_viewport(&dialog, 9, 2);
+    cr_assert_eq(dialog.message_max_offset, 4);
+    apl_tui_dialog_scroll_message(&dialog, 2);
+    cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), "three four\n\nLast");
+    apl_tui_dialog_scroll_message(&dialog, 20);
+    cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), "\nLast");
+    apl_tui_dialog_set_message_viewport(&dialog, 30, 8);
+    cr_assert_eq(dialog.message_max_offset, 0);
+    cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), dialog.message);
 }
 
 Test(tui_dialog, form_collects_values_and_requires_required_fields)

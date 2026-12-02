@@ -173,28 +173,65 @@ static void move_choice_focus(apl_tui_dialog *const dialog, const int delta)
     }
 }
 
-size_t apl_tui_dialog_literal_row_length(const char *const text, const unsigned width)
+const char *apl_tui_dialog_message_row(const apl_tui_dialog *const dialog, const char *const text,
+                                       size_t *const length)
 {
+    const unsigned width = dialog->message_width;
     size_t bytes = 0;
+    size_t space = 0;
     while ((width == 0 || bytes < width) && text[bytes] != '\n' && text[bytes] != '\0') {
+        if (text[bytes] == ' ') {
+            space = bytes;
+        }
         ++bytes;
+    }
+    if (text[bytes] == '\n' || text[bytes] == '\0') {
+        *length = bytes;
+        return text + bytes + (text[bytes] == '\n' ? 1 : 0);
+    }
+    if (dialog->message_wrap == APL_TUI_MESSAGE_WORDS) {
+        if (text[bytes] == ' ') {
+            space = bytes;
+        }
+        if (space > 0) {
+            *length = space;
+            return text + space + 1;
+        }
     }
     const size_t limit = bytes;
     while (bytes > 0 && ((unsigned char)text[bytes] & 0xc0U) == 0x80U) {
         --bytes;
     }
-    return bytes > 0 ? bytes : limit;
+    *length = bytes > 0 ? bytes : limit;
+    return text + *length;
 }
 
 static const char *next_message_row(const apl_tui_dialog *const dialog, const char *const line)
 {
-    if (dialog->literal_message_width > 0) {
-        const char *const end =
-            line + apl_tui_dialog_literal_row_length(line, dialog->literal_message_width);
-        return *end == '\n' ? end + 1 : end;
+    size_t length = 0;
+    return apl_tui_dialog_message_row(dialog, line, &length);
+}
+
+void apl_tui_dialog_set_message_viewport(apl_tui_dialog *const dialog, const unsigned width,
+                                         const unsigned rows)
+{
+    if (dialog->message_width == width && dialog->message_rows == rows) {
+        return;
     }
-    const char *const newline = strchr(line, '\n');
-    return newline != nullptr ? newline + 1 : line + strlen(line);
+    if (dialog->message_width != width) {
+        dialog->message_offset = 0;
+    }
+    dialog->message_width = width;
+    dialog->message_rows = rows;
+    unsigned count = 0;
+    for (const char *cursor = dialog->message; *cursor != '\0';
+         cursor = next_message_row(dialog, cursor)) {
+        ++count;
+    }
+    dialog->message_max_offset = count > rows ? count - rows : 0;
+    if (dialog->message_offset > dialog->message_max_offset) {
+        dialog->message_offset = dialog->message_max_offset;
+    }
 }
 
 const char *apl_tui_dialog_visible_message(const apl_tui_dialog *const dialog)
@@ -224,6 +261,9 @@ void apl_tui_dialog_scroll_message(apl_tui_dialog *const dialog, const int delta
     }
     const char *line = apl_tui_dialog_visible_message(dialog);
     for (int step = 0; step < delta; ++step) {
+        if (dialog->message_width > 0 && dialog->message_offset >= dialog->message_max_offset) {
+            break;
+        }
         const char *const next = next_message_row(dialog, line);
         if (*next == '\0') {
             break;

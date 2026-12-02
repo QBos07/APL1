@@ -21,7 +21,7 @@ Test(shell_controller, database_information_shows_the_open_filename)
     cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
     shell_state state = {.app = &app};
     execute_shell_command(&state, "settings database");
-    cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_DATABASE_INFO);
+    cr_assert_eq(state.dialog.message_wrap, APL_TUI_MESSAGE_LITERAL);
     cr_assert_not_null(strstr(state.dialog.message, apl_db_filename(&app.db)));
     cr_assert_not_null(strstr(state.dialog.message, filename));
     int version = 0;
@@ -29,7 +29,16 @@ Test(shell_controller, database_information_shows_the_open_filename)
     char schema[64];
     (void)snprintf(schema, sizeof(schema), "Schema version: %d", version);
     cr_assert_not_null(strstr(state.dialog.message, schema));
+    cr_assert_not_null(strstr(state.dialog.message, "Migrations current"));
+    cr_assert_not_null(strstr(state.dialog.message, "Open (SQLite)"));
 
+    cr_assert_eq(sqlite3_exec(apl_db_handle(&app.db),
+                              "DELETE FROM apl_schema_migrations WHERE version = "
+                              "(SELECT MAX(version) FROM apl_schema_migrations)",
+                              nullptr, nullptr, nullptr),
+                 SQLITE_OK);
+    execute_shell_command(&state, "view settings");
+    cr_assert_not_null(strstr(state.dialog.message, "Migrations pending"));
     cr_assert_eq(sqlite3_exec(apl_db_handle(&app.db),
                               "ALTER TABLE apl_schema_migrations RENAME COLUMN version TO invalid",
                               nullptr, nullptr, nullptr),
@@ -39,7 +48,9 @@ Test(shell_controller, database_information_shows_the_open_filename)
     cr_assert_not_null(strstr(state.dialog.message, filename));
     apl_app_stop(&app);
     handle_menu_action(&state, APL_TUI_MENU_ACTION_DATABASE_INFO);
-    cr_assert_str_eq(state.dialog.message, "Schema version:\nUnavailable\n\nPath:\nUnavailable");
+    cr_assert_not_null(strstr(state.dialog.message, "Schema version:\nUnavailable"));
+    cr_assert_not_null(strstr(state.dialog.message, "Path:\nUnavailable"));
+    cr_assert_not_null(strstr(state.dialog.message, "Connection\nClosed"));
     cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
 }
 

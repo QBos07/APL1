@@ -178,6 +178,7 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         return;
     }
     if (state->dialog.kind == APL_TUI_DIALOG_ERROR) {
+        const int page = state->dialog.message_rows > 0 ? (int)state->dialog.message_rows : 6;
         switch (id) {
         case NCKEY_UP:
         case NCKEY_SCROLL_UP:
@@ -188,11 +189,19 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
             apl_tui_dialog_scroll_message(&state->dialog, 1);
             return;
         case NCKEY_PGUP:
-            apl_tui_dialog_scroll_message(&state->dialog, -6);
+            apl_tui_dialog_scroll_message(&state->dialog, -page);
             return;
         case NCKEY_PGDOWN:
-            apl_tui_dialog_scroll_message(&state->dialog, 6);
+            apl_tui_dialog_scroll_message(&state->dialog, page);
             return;
+        case NCKEY_HOME:
+        case NCKEY_END:
+            if (state->dialog.message_wrap != APL_TUI_MESSAGE_LOGICAL) {
+                state->dialog.message_offset =
+                    id == NCKEY_HOME ? 0 : state->dialog.message_max_offset;
+                return;
+            }
+            break;
         default:
             break;
         }

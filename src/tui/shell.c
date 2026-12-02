@@ -152,32 +152,56 @@ static bool format_database_path(const char *const path, char *const buffer, con
     return true;
 }
 
+static void show_reference_dialog(shell_state *const state, const char *const title,
+                                  const char *const message, const apl_tui_message_wrap wrap)
+{
+    show_info_dialog(state, title, message);
+    state->dialog.message_wrap = wrap;
+}
+
+static size_t latest_schema_version(void)
+{
+    size_t count = 0;
+    (void)apl_db_migrations_list(&count);
+    return count; /* Compiled migrations are contiguous and start at 1. */
+}
+
 static void show_database_information(shell_state *const state)
 {
     const apl_db_connection *const db = state->app != nullptr ? &state->app->db : nullptr;
     const char *const path = apl_db_filename(db);
+    const bool open = apl_db_handle(db) != nullptr;
+    const size_t expected = latest_schema_version();
     char message[APL_TUI_DIALOG_MESSAGE_MAX];
     int version = 0;
     apl_error error;
     apl_error_init(&error);
-    if (apl_db_handle(db) == nullptr) {
+    if (!open) {
         (void)snprintf(message, sizeof(message), "Schema version:\nUnavailable\n\nPath:\n");
     } else if (apl_db_current_version(db, &version, &error) != APL_OK) {
         (void)snprintf(message, sizeof(message), "Schema version:\nUnavailable: %s\n\nPath:\n",
                        apl_error_message(&error));
     } else {
-        (void)snprintf(message, sizeof(message), "Schema version: %d\n\nPath:\n", version);
+        const char *const status = version == (int)expected  ? "Migrations current"
+                                   : version < (int)expected ? "Migrations pending"
+                                                             : "Schema too new";
+        (void)snprintf(message, sizeof(message), "Schema version: %d\n%s\n\nPath:\n", version,
+                       status);
     }
 
     const size_t length = strlen(message);
+    char details[192];
+    (void)snprintf(details, sizeof(details),
+                   "\n\nConnection\n%s\nExpected schema: %zu\n\nChoose a file with:\n"
+                   "apl1 --database <path>",
+                   open ? "Open (SQLite)" : "Closed", expected);
     if (!format_database_path(path != nullptr ? path : "Unavailable", message + length,
-                              sizeof(message) - length)) {
+                              sizeof(message) - length - strlen(details))) {
         (void)snprintf(message + length, sizeof(message) - length,
                        "Unavailable: too long to display.");
     }
-    show_info_dialog(state, "Database information", message);
-    state->dialog_context = SHELL_DIALOG_CONTEXT_DATABASE_INFO;
-    set_status(state, "Database information.");
+    (void)apl_tui_text_append(message, sizeof(message), details);
+    show_reference_dialog(state, "Database information", message, APL_TUI_MESSAGE_LITERAL);
 }
 
 void handle_menu_action(shell_state *const state, const apl_tui_menu_action action)
@@ -253,10 +277,26 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
         show_database_information(state);
         return;
     case APL_TUI_MENU_ACTION_HELP_KEYBOARD:
-        show_info_dialog(state, "Keyboard and mouse help",
-                         "F10 focuses the window bar. Tab cycles focus. , and . switch views. "
-                         "Arrow keys move and Enter activates. Esc closes menus and dialogs. Mouse "
-                         "clicks use the same actions as the keyboard. q quits.");
+        show_reference_dialog(
+            state, "Keyboard & mouse",
+            "Navigate\n"
+            "F10: focus the menu bar\n"
+            "Tab / Shift+Tab: cycle focus\n"
+            ", / .: switch views\n"
+            "t or F2: choose the active team\n\n"
+            "Select and open\n"
+            "Arrows: move selection\n"
+            "Enter: open or confirm\n"
+            "Esc: close or go back\n"
+            "Click tabs, menu items and key hints. Double-click a team in Teams to open it.\n"
+            "Wheel or Up/Down: scroll this help\n\n"
+            "Run a command\n"
+            ": opens the command line\n"
+            "Tab: complete; Up/Down: recall\n"
+            ":help lists commands\n\n"
+            "Quit\n"
+            "q exits from the main screen.",
+            APL_TUI_MESSAGE_WORDS);
         return;
     case APL_TUI_MENU_ACTION_HELP_COMMANDS: {
         char help[APL_TUI_COMMAND_HELP_MAX];
@@ -267,19 +307,31 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
     case APL_TUI_MENU_ACTION_ABOUT: {
         char version[128];
         apl1_version_info(version, sizeof(version));
-        char message[384];
+        char message[768];
         (void)snprintf(message, sizeof(message),
-                       "%s\n\n"
-                       "apl1 is a local, user-maintained Formula 1 team management database. "
-                       "It does not generate schedules, results, or missing facts.",
+                       "%s\n"
+                       "Local Formula 1 team management\n\n"
+                       "What you can track\n"
+                       "Keep drivers and seasons, money, development, parts, and race outcomes "
+                       "in one local SQLite database. History shows recorded changes.\n\n"
+                       "Start here\n"
+                       "Create or select a team in Teams, then open its Overview. "
+                       "Use Compare teams for balances, projects, and events across teams.\n\n"
+                       "Your records\n"
+                       "apl1 uses the data you enter. It does not generate schedules, results, "
+                       "or missing facts.",
                        version);
-        show_info_dialog(state, "About apl1", message);
+        show_reference_dialog(state, "About apl1", message, APL_TUI_MESSAGE_WORDS);
         return;
     }
     case APL_TUI_MENU_ACTION_VERSION: {
-        char version[128];
-        apl1_version_info(version, sizeof(version));
-        show_info_dialog(state, "Version information", version);
+        char message[512];
+        (void)snprintf(message, sizeof(message),
+                       "Application\n%s %s\nBuild: %s\nSchema support: %zu\n\n"
+                       "Runtime libraries\nSQLite: %s\nNotcurses: %s",
+                       apl1_application_name(), apl1_version_string(), apl1_build_type(),
+                       latest_schema_version(), sqlite3_libversion(), notcurses_version());
+        show_reference_dialog(state, "Version information", message, APL_TUI_MESSAGE_WORDS);
         return;
     }
     case APL_TUI_MENU_ACTION_NONE:
@@ -637,24 +689,25 @@ static void draw_dialog_message_line(struct ncplane *const overlay, const int ro
     apl_tui_frame_draw_text(overlay, row, 2, line);
 }
 
-static void draw_literal_dialog_message(struct ncplane *const overlay, apl_tui_dialog *const dialog,
-                                        const int limit, const unsigned width)
+static void draw_reference_message(struct ncplane *const overlay, shell_state *const state,
+                                   const int limit, const unsigned width)
 {
-    if (dialog->literal_message_width != width) {
-        dialog->literal_message_width = width;
-        dialog->message_offset = 0;
-    }
+    apl_tui_dialog *const dialog = &state->dialog;
+    apl_tui_dialog_set_message_viewport(dialog, width, limit > 2 ? (unsigned)(limit - 2) : 0);
     const char *cursor = apl_tui_dialog_visible_message(dialog);
     char line[APL_TUI_DIALOG_MESSAGE_MAX];
     for (int row = 2; row < limit && *cursor != '\0'; ++row) {
-        const size_t length = apl_tui_dialog_literal_row_length(cursor, width);
+        size_t length = 0;
+        const char *const next = apl_tui_dialog_message_row(dialog, cursor, &length);
+        const bool heading =
+            cursor == dialog->message ||
+            (cursor - dialog->message >= 2 && cursor[-1] == '\n' && cursor[-2] == '\n');
+        apl_tui_theme_apply(&state->theme, overlay,
+                            heading ? APL_TUI_ROLE_DIALOG_TITLE : APL_TUI_ROLE_DIALOG);
         memcpy(line, cursor, length);
         line[length] = '\0';
         (void)ncplane_putstr_yx(overlay, row, 2, line);
-        cursor += length;
-        if (*cursor == '\n') {
-            ++cursor;
-        }
+        cursor = next;
     }
 }
 
@@ -679,7 +732,11 @@ static void draw_dialog(shell_state *const state)
     }
 
     apl_tui_theme_apply(&state->theme, overlay, APL_TUI_ROLE_DIALOG_TITLE);
-    apl_tui_frame_draw_text(overlay, 1, 2, state->dialog.title);
+    const int title_column = state->dialog.message_wrap != APL_TUI_MESSAGE_LOGICAL &&
+                                     strlen(state->dialog.title) == cols - 2
+                                 ? 1
+                                 : 2;
+    apl_tui_frame_draw_text(overlay, 1, title_column, state->dialog.title);
     apl_tui_theme_apply(&state->theme, overlay, APL_TUI_ROLE_DIALOG);
     if (state->dialog.kind == APL_TUI_DIALOG_FORM || state->dialog.kind == APL_TUI_DIALOG_CHOICE) {
         draw_dialog_message_line(overlay, 2, cols, state->dialog.message);
@@ -760,16 +817,18 @@ static void draw_dialog(shell_state *const state)
         break;
     }
     case APL_TUI_DIALOG_ERROR: {
-        if (state->dialog_context == SHELL_DIALOG_CONTEXT_DATABASE_INFO) {
-            draw_literal_dialog_message(overlay, &state->dialog, button_row, cols - 4);
+        if (state->dialog.message_wrap != APL_TUI_MESSAGE_LOGICAL) {
+            draw_reference_message(overlay, state, button_row, cols - 4);
         } else {
             (void)draw_dialog_block(overlay, 2, 2, button_row, cols - 4,
                                     apl_tui_dialog_visible_message(&state->dialog));
         }
         apl_tui_theme_apply(&state->theme, overlay, APL_TUI_ROLE_SELECTION);
         apl_tui_frame_draw_text(overlay, button_row, 2, "[ OK ]");
-        if (state->dialog_context == SHELL_DIALOG_CONTEXT_DATABASE_INFO) {
-            apl_tui_frame_draw_text(overlay, button_row, 9, "Up/Down");
+        if (state->dialog.message_wrap != APL_TUI_MESSAGE_LOGICAL) {
+            if (state->dialog.message_max_offset > 0) {
+                apl_tui_frame_draw_text(overlay, button_row, 9, "Up/Down");
+            }
         } else if (strchr(state->dialog.message, '\n') != nullptr) {
             apl_tui_frame_draw_text(overlay, button_row, 12, "Up/Down scroll");
         }

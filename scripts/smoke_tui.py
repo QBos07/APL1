@@ -755,7 +755,7 @@ class Smoke:
 
         columns = self.terminal_columns()
         self.click_cell(0, columns - 3)
-        self.wait_for_content("window-bar keys button", ("Keyboard and mouse help",))
+        self.wait_for_content("window-bar keys button", ("Keyboard & mouse", "Navigate", "Run a command"))
         self.send_keys("Escape")
         self.log("opened contextual keyboard help from the window bar")
 
@@ -763,7 +763,8 @@ class Smoke:
         version = self.database_query("SELECT MAX(version) FROM apl_schema_migrations;")[0]
         schema = f"Schema version: {version}"
         self.wait_for_content(
-            "database information dialog", ("Database information", schema, str(self.database_path))
+            "database information dialog",
+            ("Database information", schema, "Migrations current", str(self.database_path), "Open (SQLite)"),
         )
         dialog_screen = self.visible_text()
         if dialog_screen.count("| Database information") != 1:
@@ -1218,7 +1219,7 @@ class Smoke:
         self.type_text(":")
         self.type_text("version")
         self.send_keys("Return")
-        self.wait_for_content("version command", ("0.1.0",))
+        self.wait_for_content("version command", ("0.1.0", "Build:", "SQLite:", "Notcurses:"))
         self.send_keys("Escape")
 
         self.type_text(":")
@@ -1332,7 +1333,7 @@ class Smoke:
         self.click_cell(0, 22)
         self.wait_for_content("compact Settings menu", ("Database information",))
         self.send_keys("Return")
-        self.wait_for_content("compact database schema", (schema, "Path:"))
+        self.wait_for_content("compact database schema", ("Database information", schema, "Path:"))
         path_width = 40 - 18 - 4  # terminal, minus the compact rail and dialog margins
         path = str(self.database_path)
         final_index = (len(path) - 1) // path_width
@@ -1346,6 +1347,25 @@ class Smoke:
         self.wait_for_content("compact database path scroll", (final_row,))
         self.send_keys("Escape")
         self.log("compact 40x10 overview scrolling, mouse navigation, and database path scrolling passed")
+
+        self.run_command("help keys")
+        self.wait_for_content("compact shortcuts", ("Keyboard & mouse", "Navigate", "Up/Down"))
+        self.send_keys("End")
+        self.wait_for_content("compact shortcut help reaches the end", ("Quit", "main screen."))
+        self.send_keys("Home")
+        self.wait_for_content("compact shortcut help returns to the start", ("Navigate", "F10:"))
+        self.send_keys("Escape")
+        self.run_command("about")
+        self.wait_for_content("compact About", ("About apl1", "Local Formula 1"))
+        self.send_keys("End")
+        self.wait_for_content("compact About reaches the end", ("missing facts.",))
+        self.send_keys("Escape")
+        self.run_command("version")
+        self.wait_for_content("compact Version", ("Version information", "Application", "Build:"))
+        self.send_keys("Next")
+        self.wait_for_content("compact Version runtime details", ("Runtime libraries", "Notcurses:"))
+        self.send_keys("Escape")
+        self.log("compact utility dialogs show their headings and scroll to the final details")
         self.quit()
         self.check_exit_status()
         self.check_window_cleanup()

@@ -453,7 +453,7 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     cr_assert_str_eq(state.dialog.title, "Database information");
     cancel_dialog(&state);
     execute_shell_command(&state, "help keys");
-    cr_assert_str_eq(state.dialog.title, "Keyboard and mouse help");
+    cr_assert_str_eq(state.dialog.title, "Keyboard & mouse");
     cancel_dialog(&state);
     execute_shell_command(&state, "help part-unit replace");
     cr_assert_not_null(strstr(state.dialog.message, "--transaction"));
@@ -498,13 +498,13 @@ Test(tui_command_parity, every_enabled_menu_action_reaches_its_named_destination
         [APL_TUI_MENU_ACTION_DATABASE_INFO] = {"settings database", SHELL_SCREEN_TEAM_LIST,
                                                "Database information", "Schema version:"},
         [APL_TUI_MENU_ACTION_HELP_KEYBOARD] = {"help keys", SHELL_SCREEN_TEAM_LIST,
-                                               "Keyboard and mouse help", "F10"},
+                                               "Keyboard & mouse", "F10"},
         [APL_TUI_MENU_ACTION_HELP_COMMANDS] = {"help", SHELL_SCREEN_TEAM_LIST, "Command help",
                                                "overview"},
         [APL_TUI_MENU_ACTION_ABOUT] = {"about", SHELL_SCREEN_TEAM_LIST, "About apl1",
                                        "Formula 1 team management"},
         [APL_TUI_MENU_ACTION_VERSION] = {"version", SHELL_SCREEN_TEAM_LIST, "Version information",
-                                         "apl1"},
+                                         "Runtime libraries"},
     };
     apl_test_db db = {};
     apl_error error;
@@ -546,10 +546,17 @@ Test(tui_command_parity, every_enabled_menu_action_reaches_its_named_destination
                 cr_assert_str_eq(window.dialog.title, route->title, "%s", line);
                 cr_assert_not_null(strstr(window.dialog.message, route->message), "%s", line);
             }
-            if (item->action == APL_TUI_MENU_ACTION_ABOUT) {
+            if (item->action == APL_TUI_MENU_ACTION_HELP_KEYBOARD) {
+                cr_assert_not_null(strstr(window.dialog.message, "Click tabs"));
+                cr_assert_not_null(strstr(window.dialog.message, ":help"));
+            } else if (item->action == APL_TUI_MENU_ACTION_ABOUT) {
                 cr_assert_not_null(strstr(window.dialog.message, version));
+                cr_assert_not_null(strstr(window.dialog.message, "Start here"));
             } else if (item->action == APL_TUI_MENU_ACTION_VERSION) {
-                cr_assert_str_eq(window.dialog.message, version);
+                cr_assert_not_null(strstr(window.dialog.message, apl1_version_string()));
+                cr_assert_not_null(strstr(window.dialog.message, apl1_build_type()));
+                cr_assert_not_null(strstr(window.dialog.message, sqlite3_libversion()));
+                cr_assert_not_null(strstr(window.dialog.message, notcurses_version()));
             }
             execute_shell_command(&command, line);
             cr_assert_eq(window.section, command.section, "%s", line);

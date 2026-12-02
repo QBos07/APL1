@@ -52,6 +52,12 @@ typedef struct apl_tui_dialog_option {
     bool active;
 } apl_tui_dialog_option;
 
+typedef enum apl_tui_message_wrap {
+    APL_TUI_MESSAGE_LOGICAL = 0,
+    APL_TUI_MESSAGE_LITERAL,
+    APL_TUI_MESSAGE_WORDS,
+} apl_tui_message_wrap;
+
 typedef struct apl_tui_dialog {
     apl_tui_dialog_kind kind;
     char title[APL_TUI_DIALOG_TITLE_MAX];
@@ -66,7 +72,10 @@ typedef struct apl_tui_dialog {
     unsigned option_offset;
     unsigned viewport_rows;
     unsigned message_offset;
-    unsigned literal_message_width; /* 0 uses normal word wrapping. */
+    apl_tui_message_wrap message_wrap;
+    unsigned message_width;
+    unsigned message_rows;
+    unsigned message_max_offset;
     apl_tui_dialog_option options[APL_TUI_DIALOG_OPTIONS_MAX];
 } apl_tui_dialog;
 
@@ -108,12 +117,14 @@ bool apl_tui_dialog_active(const apl_tui_dialog *dialog);
 /** Move focus/selection with wrap (clamped for confirmations). */
 void apl_tui_dialog_move_focus(apl_tui_dialog *dialog, int delta);
 
-/** Scroll an information dialog by logical lines, or literal display rows
- * when literal_message_width is set. */
+/** Configure the display-row viewport for a literal or word-wrapped message. */
+void apl_tui_dialog_set_message_viewport(apl_tui_dialog *dialog, unsigned width, unsigned rows);
+/** Get a display row's byte length and the start of the row after it. */
+const char *apl_tui_dialog_message_row(const apl_tui_dialog *dialog, const char *text,
+                                       size_t *length);
+/** Scroll an information dialog by display rows (logical lines for legacy messages). */
 void apl_tui_dialog_scroll_message(apl_tui_dialog *dialog, int delta);
 const char *apl_tui_dialog_visible_message(const apl_tui_dialog *dialog);
-/** Byte length of the next literal row, preserving spaces and UTF-8. */
-size_t apl_tui_dialog_literal_row_length(const char *text, unsigned width);
 
 /** Activate the focused control.
  *
