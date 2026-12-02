@@ -137,3 +137,13 @@ sqlite3 *apl_db_handle(const apl_db_connection *const connection)
     }
     return connection->handle;
 }
+
+const char *apl_db_filename(const apl_db_connection *const connection)
+{
+    sqlite3 *const handle = apl_db_handle(connection);
+    if (handle == nullptr) {
+        return nullptr;
+    }
+    const char *const path = sqlite3_db_filename(handle, "main");
+    return path != nullptr && path[0] != '\0' ? path : nullptr;
+}

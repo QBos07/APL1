@@ -104,6 +104,7 @@ typedef enum shell_pending_action {
 
 typedef enum shell_dialog_context {
     SHELL_DIALOG_CONTEXT_NONE = 0,
+    SHELL_DIALOG_CONTEXT_DATABASE_INFO,
     SHELL_DIALOG_CONTEXT_TEAM_PICKER,
     SHELL_DIALOG_CONTEXT_TEAM_CREATE,
     SHELL_DIALOG_CONTEXT_TEAM_EDIT,

@@ -45,6 +45,25 @@ Test(tui_dialog, error_dialog_has_one_dismiss_action)
     cr_assert_eq(apl_tui_dialog_dismiss(&dialog), APL_TUI_DIALOG_DISMISSED);
 }
 
+Test(tui_dialog, literal_message_scrolls_without_dropping_path_bytes)
+{
+    const char path[] = "/a  b/fi\xc3\xa9lename.sqlite3";
+    apl_tui_dialog dialog;
+    apl_tui_dialog_open_error(&dialog, "Database information", path);
+    dialog.literal_message_width = 9;
+    cr_assert_eq(apl_tui_dialog_literal_row_length(dialog.message, 9), 8);
+
+    size_t offset = 0;
+    while (path[offset] != '\0') {
+        const char *const visible = apl_tui_dialog_visible_message(&dialog);
+        cr_assert_str_eq(visible, path + offset);
+        offset += apl_tui_dialog_literal_row_length(visible, dialog.literal_message_width);
+        apl_tui_dialog_scroll_message(&dialog, 1);
+    }
+    apl_tui_dialog_scroll_message(&dialog, -20);
+    cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), path);
+}
+
 Test(tui_dialog, form_collects_values_and_requires_required_fields)
 {
     apl_tui_dialog dialog;

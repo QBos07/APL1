@@ -28,7 +28,7 @@ typedef enum apl_tui_dialog_result {
 } apl_tui_dialog_result;
 
 static constexpr size_t APL_TUI_DIALOG_TITLE_MAX = 96;
-static constexpr size_t APL_TUI_DIALOG_MESSAGE_MAX = 4096;
+static constexpr size_t APL_TUI_DIALOG_MESSAGE_MAX = 8192;
 static constexpr size_t APL_TUI_DIALOG_FIELDS_MAX = 10;
 static constexpr size_t APL_TUI_DIALOG_FIELD_LABEL_MAX = 48;
 static constexpr size_t APL_TUI_DIALOG_FIELD_VALUE_MAX = 256;
@@ -66,6 +66,7 @@ typedef struct apl_tui_dialog {
     unsigned option_offset;
     unsigned viewport_rows;
     unsigned message_offset;
+    unsigned literal_message_width; /* 0 uses normal word wrapping. */
     apl_tui_dialog_option options[APL_TUI_DIALOG_OPTIONS_MAX];
 } apl_tui_dialog;
 
@@ -107,9 +108,12 @@ bool apl_tui_dialog_active(const apl_tui_dialog *dialog);
 /** Move focus/selection with wrap (clamped for confirmations). */
 void apl_tui_dialog_move_focus(apl_tui_dialog *dialog, int delta);
 
-/** Scroll a multi-line information dialog by logical lines. */
+/** Scroll an information dialog by logical lines, or literal display rows
+ * when literal_message_width is set. */
 void apl_tui_dialog_scroll_message(apl_tui_dialog *dialog, int delta);
 const char *apl_tui_dialog_visible_message(const apl_tui_dialog *dialog);
+/** Byte length of the next literal row, preserving spaces and UTF-8. */
+size_t apl_tui_dialog_literal_row_length(const char *text, unsigned width);
 
 /** Activate the focused control.
  *

@@ -173,15 +173,38 @@ static void move_choice_focus(apl_tui_dialog *const dialog, const int delta)
     }
 }
 
+size_t apl_tui_dialog_literal_row_length(const char *const text, const unsigned width)
+{
+    size_t bytes = 0;
+    while ((width == 0 || bytes < width) && text[bytes] != '\n' && text[bytes] != '\0') {
+        ++bytes;
+    }
+    while (bytes > 0 && ((unsigned char)text[bytes] & 0xc0U) == 0x80U) {
+        --bytes;
+    }
+    return bytes > 0 ? bytes : width;
+}
+
+static const char *next_message_row(const apl_tui_dialog *const dialog, const char *const line)
+{
+    if (dialog->literal_message_width > 0) {
+        const char *const end =
+            line + apl_tui_dialog_literal_row_length(line, dialog->literal_message_width);
+        return *end == '\n' ? end + 1 : end;
+    }
+    const char *const newline = strchr(line, '\n');
+    return newline != nullptr ? newline + 1 : line + strlen(line);
+}
+
 const char *apl_tui_dialog_visible_message(const apl_tui_dialog *const dialog)
 {
     const char *line = dialog->message;
     for (unsigned offset = 0; offset < dialog->message_offset; ++offset) {
-        const char *const next = strchr(line, '\n');
-        if (next == nullptr || next[1] == '\0') {
+        const char *const next = next_message_row(dialog, line);
+        if (*next == '\0') {
             break;
         }
-        line = next + 1;
+        line = next;
     }
     return line;
 }
@@ -200,11 +223,11 @@ void apl_tui_dialog_scroll_message(apl_tui_dialog *const dialog, const int delta
     }
     const char *line = apl_tui_dialog_visible_message(dialog);
     for (int step = 0; step < delta; ++step) {
-        const char *const next = strchr(line, '\n');
-        if (next == nullptr || next[1] == '\0') {
+        const char *const next = next_message_row(dialog, line);
+        if (*next == '\0') {
             break;
         }
-        line = next + 1;
+        line = next;
         ++dialog->message_offset;
     }
 }

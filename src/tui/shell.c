@@ -128,6 +128,40 @@ void switch_section(shell_state *const state, const bool forward)
                                : apl_tui_section_previous(state->section));
 }
 
+static void show_database_information(shell_state *const state)
+{
+    const char *path = state->app != nullptr ? apl_db_filename(&state->app->db) : nullptr;
+    if (path == nullptr) {
+        path = "Unavailable";
+    }
+
+    char message[APL_TUI_DIALOG_MESSAGE_MAX] = "Path:\n";
+    size_t length = strlen(message);
+    for (const unsigned char *cursor = (const unsigned char *)path; *cursor != '\0'; ++cursor) {
+        if (*cursor < ' ' || *cursor == 0x7f) {
+            const int written =
+                snprintf(message + length, sizeof(message) - length, "\\x%02X", (unsigned)*cursor);
+            if (written < 0 || (size_t)written >= sizeof(message) - length) {
+                length = sizeof(message);
+                break;
+            }
+            length += (size_t)written;
+        } else {
+            message[length++] = (char)*cursor;
+            if (length == sizeof(message)) {
+                break;
+            }
+        }
+    }
+    if (length < sizeof(message)) {
+        message[length] = '\0';
+    }
+    show_info_dialog(state, "Database information",
+                     length < sizeof(message) ? message : "Path unavailable: too long to display.");
+    state->dialog_context = SHELL_DIALOG_CONTEXT_DATABASE_INFO;
+    set_status(state, "Database information.");
+}
+
 void handle_menu_action(shell_state *const state, const apl_tui_menu_action action)
 {
     switch (action) {
@@ -198,12 +232,7 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
         return;
     }
     case APL_TUI_MENU_ACTION_DATABASE_INFO:
-        show_info_dialog(
-            state, "Database information",
-            "The SQLite database is chosen at launch with --database or the default data "
-            "directory. Schema upgrades are applied by the migration runner; no settings are "
-            "editable in this phase.");
-        set_status(state, "Database information.");
+        show_database_information(state);
         return;
     case APL_TUI_MENU_ACTION_HELP_KEYBOARD:
         show_info_dialog(state, "Keyboard and mouse help",
@@ -601,6 +630,27 @@ static void draw_dialog_message_line(struct ncplane *const overlay, const int ro
     apl_tui_frame_draw_text(overlay, row, 2, line);
 }
 
+static void draw_literal_dialog_message(struct ncplane *const overlay, apl_tui_dialog *const dialog,
+                                        const int limit, const unsigned width)
+{
+    if (dialog->literal_message_width != width) {
+        dialog->literal_message_width = width;
+        dialog->message_offset = 0;
+    }
+    const char *cursor = apl_tui_dialog_visible_message(dialog);
+    char line[APL_TUI_DIALOG_MESSAGE_MAX];
+    for (int row = 2; row < limit && *cursor != '\0'; ++row) {
+        const size_t length = apl_tui_dialog_literal_row_length(cursor, width);
+        memcpy(line, cursor, length);
+        line[length] = '\0';
+        (void)ncplane_putstr_yx(overlay, row, 2, line);
+        cursor += length;
+        if (*cursor == '\n') {
+            ++cursor;
+        }
+    }
+}
+
 static void draw_dialog(shell_state *const state)
 {
     struct ncplane *const overlay = apl_tui_frame_overlay(&state->frame);
@@ -703,11 +753,17 @@ static void draw_dialog(shell_state *const state)
         break;
     }
     case APL_TUI_DIALOG_ERROR: {
-        (void)draw_dialog_block(overlay, 2, 2, button_row, cols - 4,
-                                apl_tui_dialog_visible_message(&state->dialog));
+        if (state->dialog_context == SHELL_DIALOG_CONTEXT_DATABASE_INFO) {
+            draw_literal_dialog_message(overlay, &state->dialog, button_row, cols - 4);
+        } else {
+            (void)draw_dialog_block(overlay, 2, 2, button_row, cols - 4,
+                                    apl_tui_dialog_visible_message(&state->dialog));
+        }
         apl_tui_theme_apply(&state->theme, overlay, APL_TUI_ROLE_SELECTION);
         apl_tui_frame_draw_text(overlay, button_row, 2, "[ OK ]");
-        if (strchr(state->dialog.message, '\n') != nullptr) {
+        if (state->dialog_context == SHELL_DIALOG_CONTEXT_DATABASE_INFO) {
+            apl_tui_frame_draw_text(overlay, button_row, 9, "Up/Down");
+        } else if (strchr(state->dialog.message, '\n') != nullptr) {
             apl_tui_frame_draw_text(overlay, button_row, 12, "Up/Down scroll");
         }
         break;

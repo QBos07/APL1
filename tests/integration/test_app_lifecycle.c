@@ -1,11 +1,15 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include <sqlite3.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 #include <criterion/criterion.h>
 
 #include "app/app.h"
 #include "db/migrations.h"
+#include "db/path.h"
 #include "test_support.h"
 
 /* Application lifecycle tests (1.10): startup/shutdown exercised with a
@@ -81,6 +85,26 @@ Test(app_lifecycle, explicit_path_without_parent_directory_fails_without_leak)
 
     apl_app_stop(&app); /* safe after a failed start */
     cr_assert_eq(apl_test_remove_temp_dir(dir, &err), APL_OK);
+}
+
+Test(app_lifecycle, reports_the_open_default_database_path)
+{
+    char dir[APL_TEST_DIR_MAX];
+    char path[APL_DB_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_temp_dir(dir, sizeof(dir), &error), APL_OK);
+    cr_assert_eq(setenv("XDG_DATA_HOME", dir, 1), 0);
+    cr_assert_eq(apl_db_resolve_path(nullptr, path, sizeof(path), &error), APL_OK);
+
+    apl_app app = {};
+    const apl_app_config config = {};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
+    cr_assert_str_eq(apl_db_filename(&app.db), path);
+    cr_assert_eq(access(path, F_OK), 0);
+    apl_app_stop(&app);
+    cr_assert_null(apl_db_filename(&app.db));
+    cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
 }
 
 Test(app_lifecycle, schema_too_new_database_fails_without_leak)

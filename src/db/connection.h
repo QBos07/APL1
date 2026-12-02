@@ -47,4 +47,9 @@ void apl_db_close(apl_db_connection *connection);
  *  connection is closed. The connection keeps ownership. */
 sqlite3 *apl_db_handle(const apl_db_connection *connection);
 
+/** Borrow the path of the open main database, or nullptr if unavailable.
+ * The connection retains ownership until close. SQLite resolves file paths
+ * to absolute paths when opening them. */
+const char *apl_db_filename(const apl_db_connection *connection);
+
 #endif /* APL_DB_CONNECTION_H */

@@ -6,6 +6,26 @@
 #include "tui/shell_internal.h"
 #include "test_support.h"
 
+Test(shell_controller, database_information_shows_the_open_filename)
+{
+    char dir[APL_TEST_DIR_MAX], path[APL_TEST_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_temp_dir(dir, sizeof(dir), &error), APL_OK);
+    const char filename[] = "Long  custom database filename with spaces.sqlite3";
+    (void)snprintf(path, sizeof(path), "%s/%s", dir, filename);
+    apl_app app = {};
+    const apl_app_config config = {.database_path = path};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
+    shell_state state = {.app = &app};
+    execute_shell_command(&state, "settings database");
+    cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_DATABASE_INFO);
+    cr_assert_not_null(strstr(state.dialog.message, apl_db_filename(&app.db)));
+    cr_assert_not_null(strstr(state.dialog.message, filename));
+    apl_app_stop(&app);
+    cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
+}
+
 Test(shell_controller, overview_summarizes_people_season_and_money)
 {
     char dir[APL_TEST_DIR_MAX], path[APL_TEST_PATH_MAX];
