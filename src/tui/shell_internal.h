@@ -409,6 +409,7 @@ void load_all_teams_overview(shell_state *state);
 unsigned overview_viewport_rows(unsigned body_rows);
 void handle_overview_input(shell_state *state, uint32_t id);
 void handle_overview_mouse(shell_state *state, uint32_t id, unsigned body_row);
+void handle_window_input(shell_state *state, const ncinput *input);
 void open_team_detail(shell_state *state, apl_team team);
 apl_status detect_any_teams(shell_state *state, apl_error *error);
 int64_t active_team_id(const shell_state *state);

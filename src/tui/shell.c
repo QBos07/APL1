@@ -254,7 +254,7 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
         return;
     case APL_TUI_MENU_ACTION_HELP_KEYBOARD:
         show_info_dialog(state, "Keyboard and mouse help",
-                         "F10 or m focuses the window bar. Tab cycles focus. , and . switch views. "
+                         "F10 focuses the window bar. Tab cycles focus. , and . switch views. "
                          "Arrow keys move and Enter activates. Esc closes menus and dialogs. Mouse "
                          "clicks use the same actions as the keyboard. q quits.");
         return;
@@ -267,10 +267,13 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
     case APL_TUI_MENU_ACTION_ABOUT: {
         char version[128];
         apl1_version_info(version, sizeof(version));
-        show_info_dialog(state, "About apl1",
-                         "apl1 is a local, user-maintained Formula 1 team management database. "
-                         "It does not generate schedules, results, or missing facts.");
-        set_status(state, "%s", version);
+        char message[384];
+        (void)snprintf(message, sizeof(message),
+                       "%s\n\n"
+                       "apl1 is a local, user-maintained Formula 1 team management database. "
+                       "It does not generate schedules, results, or missing facts.",
+                       version);
+        show_info_dialog(state, "About apl1", message);
         return;
     }
     case APL_TUI_MENU_ACTION_VERSION: {
@@ -2108,6 +2111,16 @@ static bool handle_key_hint_mouse(shell_state *const state, const apl_tui_layout
     return true;
 }
 
+static void activate_menu_item(shell_state *const state)
+{
+    const apl_tui_menu_action action = apl_tui_menu_activate(&state->menu);
+    if (action != APL_TUI_MENU_ACTION_NONE) {
+        apl_tui_focus_set(&state->focus, APL_TUI_FOCUS_BODY);
+        state->team_focus = false;
+        handle_menu_action(state, action);
+    }
+}
+
 static void handle_mouse(shell_state *const state, const ncinput *const input)
 {
     if (input->evtype == NCTYPE_RELEASE || input->evtype == NCTYPE_REPEAT) {
@@ -2131,6 +2144,9 @@ static void handle_mouse(shell_state *const state, const ncinput *const input)
     }
 
     if (state->menu.open) {
+        if (input->id != NCKEY_BUTTON1) {
+            return;
+        }
         const apl_tui_layout *const layout = apl_tui_frame_layout(&state->frame);
         if (layout != nullptr) {
             const apl_tui_rect popup =
@@ -2139,8 +2155,7 @@ static void handle_mouse(shell_state *const state, const ncinput *const input)
                 const unsigned row = (unsigned)(input->y - (int)popup.y);
                 if (row >= 1 && row <= apl_tui_menu_item_count(state->menu.group)) {
                     state->menu.item_focus = row - 1;
-                    const apl_tui_menu_action action = apl_tui_menu_activate(&state->menu);
-                    handle_menu_action(state, action);
+                    activate_menu_item(state);
                 }
                 return;
             }
@@ -2315,7 +2330,7 @@ static void open_current_list_record(shell_state *const state)
     }
 }
 
-static void handle_window_input(shell_state *const state, const ncinput *const input)
+void handle_window_input(shell_state *const state, const ncinput *const input)
 {
     const uint32_t id = input->id;
     if (state->menu.open) {
@@ -2343,8 +2358,7 @@ static void handle_window_input(shell_state *const state, const ncinput *const i
             break;
         }
         if (is_enter_key(id)) {
-            const apl_tui_menu_action action = apl_tui_menu_activate(&state->menu);
-            handle_menu_action(state, action);
+            activate_menu_item(state);
         }
         return;
     }

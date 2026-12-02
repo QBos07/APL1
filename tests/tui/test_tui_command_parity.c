@@ -474,21 +474,37 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     cr_assert_eq(apl_test_db_close(&db, &error), APL_OK);
 }
 
-Test(tui_command_parity, every_enabled_menu_action_has_an_equivalent_command)
+Test(tui_command_parity, every_enabled_menu_action_reaches_its_named_destination)
 {
-    const char *const commands[] = {
-        [APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE] = "overview active",
-        [APL_TUI_MENU_ACTION_OVERVIEW_ALL] = "overview all",
-        [APL_TUI_MENU_ACTION_OPEN_PEOPLE] = "driver list",
-        [APL_TUI_MENU_ACTION_OPEN_SEASONS] = "season list",
-        [APL_TUI_MENU_ACTION_OPEN_CARS] = "car list",
-        [APL_TUI_MENU_ACTION_OPEN_MONEY] = "money list",
-        [APL_TUI_MENU_ACTION_OPEN_BUDGETS] = "budget report",
-        [APL_TUI_MENU_ACTION_DATABASE_INFO] = "settings database",
-        [APL_TUI_MENU_ACTION_HELP_KEYBOARD] = "help keys",
-        [APL_TUI_MENU_ACTION_HELP_COMMANDS] = "help",
-        [APL_TUI_MENU_ACTION_ABOUT] = "about",
-        [APL_TUI_MENU_ACTION_VERSION] = "version",
+    const struct menu_expectation {
+        const char *command;
+        shell_screen screen;
+        const char *title;
+        const char *message;
+    } routes[] = {
+        [APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE] = {.command = "overview active",
+                                                 .screen = SHELL_SCREEN_OVERVIEW_ACTIVE},
+        [APL_TUI_MENU_ACTION_OVERVIEW_ALL] = {.command = "overview all",
+                                              .screen = SHELL_SCREEN_OVERVIEW_ALL},
+        [APL_TUI_MENU_ACTION_OPEN_PEOPLE] = {.command = "driver list",
+                                             .screen = SHELL_SCREEN_PEOPLE_LIST},
+        [APL_TUI_MENU_ACTION_OPEN_SEASONS] = {.command = "season list",
+                                              .screen = SHELL_SCREEN_SEASON_LIST},
+        [APL_TUI_MENU_ACTION_OPEN_CARS] = {.command = "car list", .screen = SHELL_SCREEN_CAR_LIST},
+        [APL_TUI_MENU_ACTION_OPEN_MONEY] = {.command = "money list",
+                                            .screen = SHELL_SCREEN_MONEY_LIST},
+        [APL_TUI_MENU_ACTION_OPEN_BUDGETS] = {.command = "budget report",
+                                              .screen = SHELL_SCREEN_BUDGET_LIST},
+        [APL_TUI_MENU_ACTION_DATABASE_INFO] = {"settings database", SHELL_SCREEN_TEAM_LIST,
+                                               "Database information", "Schema version:"},
+        [APL_TUI_MENU_ACTION_HELP_KEYBOARD] = {"help keys", SHELL_SCREEN_TEAM_LIST,
+                                               "Keyboard and mouse help", "F10"},
+        [APL_TUI_MENU_ACTION_HELP_COMMANDS] = {"help", SHELL_SCREEN_TEAM_LIST, "Command help",
+                                               "overview"},
+        [APL_TUI_MENU_ACTION_ABOUT] = {"about", SHELL_SCREEN_TEAM_LIST, "About apl1",
+                                       "Formula 1 team management"},
+        [APL_TUI_MENU_ACTION_VERSION] = {"version", SHELL_SCREEN_TEAM_LIST, "Version information",
+                                         "apl1"},
     };
     apl_test_db db = {};
     apl_error error;
@@ -496,20 +512,45 @@ Test(tui_command_parity, every_enabled_menu_action_has_an_equivalent_command)
     cr_assert_eq(apl_test_db_open(&db, &error), APL_OK);
     apl_app app = {.db = db.connection};
     apl_team team = {};
+    char version[128];
+    apl1_version_info(version, sizeof(version));
     cr_assert_eq(apl_team_service_create(&app, "Team", "", &team, &error), APL_OK);
+    cr_assert_eq(apl_team_service_set_currency(&app, team.id, "GBP", &team, &error), APL_OK);
     for (apl_tui_menu_group group = 0; group < APL_TUI_MENU_GROUP_COUNT; ++group) {
         for (size_t index = 0; index < apl_tui_menu_item_count(group); ++index) {
             const apl_tui_menu_item *const item = apl_tui_menu_item_at(group, index);
             if (!item->enabled) {
                 continue;
             }
-            cr_assert_lt(item->action, APL_COUNT_OF(commands), "%s", item->label);
-            const char *const line = commands[item->action];
+            cr_assert_lt(item->action, APL_COUNT_OF(routes), "%s", item->label);
+            const struct menu_expectation *const route = &routes[item->action];
+            const char *const line = route->command;
             cr_assert_not_null(line, "%s", item->label);
             shell_state window, command;
             init_shell(&window, &app, team);
             init_shell(&command, &app, team);
-            handle_menu_action(&window, item->action);
+            apl_tui_menu_init(&window.menu);
+            apl_tui_menu_open(&window.menu, group);
+            apl_tui_focus_set(&window.focus, APL_TUI_FOCUS_WINDOW);
+            for (size_t step = 0; step < index; ++step) {
+                handle_window_input(&window, &(const ncinput){.id = NCKEY_DOWN});
+            }
+            handle_window_input(&window, &(const ncinput){.id = NCKEY_ENTER});
+            cr_assert_not(window.menu.open, "%s", line);
+            cr_assert_eq(window.screen, route->screen, "%s", line);
+            if (route->title == nullptr) {
+                cr_assert_not(apl_tui_dialog_active(&window.dialog), "%s", line);
+                cr_assert_eq(window.focus.region, APL_TUI_FOCUS_BODY, "%s", line);
+            } else {
+                cr_assert_eq(window.focus.region, APL_TUI_FOCUS_DIALOG, "%s", line);
+                cr_assert_str_eq(window.dialog.title, route->title, "%s", line);
+                cr_assert_not_null(strstr(window.dialog.message, route->message), "%s", line);
+            }
+            if (item->action == APL_TUI_MENU_ACTION_ABOUT) {
+                cr_assert_not_null(strstr(window.dialog.message, version));
+            } else if (item->action == APL_TUI_MENU_ACTION_VERSION) {
+                cr_assert_str_eq(window.dialog.message, version);
+            }
             execute_shell_command(&command, line);
             cr_assert_eq(window.section, command.section, "%s", line);
             cr_assert_eq(window.screen, command.screen, "%s", line);

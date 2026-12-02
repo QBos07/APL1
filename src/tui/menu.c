@@ -9,7 +9,7 @@ static const char *const GROUP_LABELS[APL_TUI_MENU_GROUP_COUNT] = {
 };
 
 static constexpr unsigned GROUP_OFFSETS[APL_TUI_MENU_GROUP_COUNT] = {
-    1, 11, 20, 30, 36,
+    1, 11, 20, 29, 35,
 };
 
 static const apl_tui_menu_item OVERVIEW_ITEMS[] = {

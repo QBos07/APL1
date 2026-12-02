@@ -25,6 +25,7 @@ Test(tui_menu, headings_share_offsets_with_hit_testing)
         const apl_tui_menu_group group = (apl_tui_menu_group)index;
         const unsigned start = apl_tui_menu_heading_offset(group);
         cr_assert_gt(start, 0);
+        cr_assert_leq(start + strlen(apl_tui_menu_group_label(group)), APL_TUI_MIN_COLS);
         cr_assert_eq(apl_tui_menu_group_at_column(start), group);
         cr_assert_eq(apl_tui_menu_group_at_column(start + 1), group);
     }
@@ -138,3 +139,4 @@ Test(tui_menu, records_menu_routes_money_and_budgets)
     cr_assert(money);
     cr_assert(budgets);
 }
+#include <string.h>
