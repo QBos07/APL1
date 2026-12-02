@@ -19,6 +19,31 @@ static void format_count(char *const value, const size_t size, const apl_status 
     }
 }
 
+static void load_event_overview(const apl_app *const app, const int64_t team_id, char *const value,
+                                const size_t size)
+{
+    const apl_event_filter filter = {.team_id = team_id};
+    apl_event *events = nullptr;
+    size_t count = 0;
+    const apl_status status = apl_event_service_search(app, &filter, &events, &count, nullptr);
+    if (status != APL_OK) {
+        (void)snprintf(value, size, "Unavailable");
+    } else if (count == 0) {
+        (void)snprintf(value, size, "No events");
+    } else {
+        char today[APL_REFERENCE_DATE_MAX] = "";
+        apl_reference_date_today_minus_days(0, today, sizeof(today));
+        /* Events are ordered by date, then ID. Prefer the next event;
+         * otherwise show the most recently dated record. */
+        size_t index = 0;
+        while (index + 1 < count && (today[0] == '\0' || strcmp(events[index].date, today) < 0)) {
+            ++index;
+        }
+        (void)snprintf(value, size, "%s %s", events[index].date, events[index].name);
+    }
+    apl_event_repository_free_list(events);
+}
+
 void load_active_overview(shell_state *const state)
 {
     const int64_t team_id = active_team_id(state);
@@ -72,12 +97,14 @@ void load_active_overview(shell_state *const state)
     status = apl_part_unit_service_list(state->app, &unit_filter, &units, &count, nullptr);
     format_count(state->overview_values[OVERVIEW_PARTS], size, status, count, "unit", "units");
     apl_part_unit_service_free_list(units);
+
+    load_event_overview(state->app, team_id, state->overview_values[OVERVIEW_EVENTS], size);
 }
 
 static const char *const OVERVIEW_LABELS[OVERVIEW_ROW_COUNT] = {
     [OVERVIEW_PEOPLE] = "People", [OVERVIEW_SEASONS] = "Seasons",
     [OVERVIEW_MONEY] = "Money",   [OVERVIEW_DEVELOPMENT] = "Development",
-    [OVERVIEW_PARTS] = "Parts",
+    [OVERVIEW_PARTS] = "Parts",   [OVERVIEW_EVENTS] = "Events",
 };
 
 void draw_overview(shell_state *const state)
@@ -136,6 +163,9 @@ void handle_overview_input(shell_state *const state, const uint32_t id)
         break;
     case OVERVIEW_PARTS:
         set_section(state, APL_TUI_SECTION_PARTS);
+        break;
+    case OVERVIEW_EVENTS:
+        set_section(state, APL_TUI_SECTION_EVENTS);
         break;
     case OVERVIEW_ROW_COUNT:
         break;

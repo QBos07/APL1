@@ -83,6 +83,7 @@ typedef enum overview_row {
     OVERVIEW_MONEY,
     OVERVIEW_DEVELOPMENT,
     OVERVIEW_PARTS,
+    OVERVIEW_EVENTS,
     OVERVIEW_ROW_COUNT,
 } overview_row;
 
