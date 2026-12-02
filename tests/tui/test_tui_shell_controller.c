@@ -33,7 +33,7 @@ Test(shell_controller, database_information_shows_the_open_filename)
                              "ALTER TABLE apl_schema_migrations RENAME COLUMN version TO invalid",
                              nullptr, nullptr, nullptr),
                  SQLITE_OK);
-    handle_menu_action(&state, APL_TUI_MENU_ACTION_DATABASE_INFO);
+    execute_shell_command(&state, "view settings");
     cr_assert_not_null(strstr(state.dialog.message, "Unavailable: cannot read schema version"));
     cr_assert_not_null(strstr(state.dialog.message, filename));
     apl_app_stop(&app);

@@ -41,6 +41,10 @@ static void handle_input(shell_state *state, const ncinput *input);
 static void show_section(shell_state *const state, const apl_tui_section section,
                          const shell_screen overview_screen)
 {
+    const size_t tab = apl_tui_section_tab_index(section);
+    if (tab == SIZE_MAX) {
+        return;
+    }
     state->history_return_pending = false;
     if (state->section == APL_TUI_SECTION_EVENTS)
         clear_outcome_batch(state);
@@ -51,10 +55,7 @@ static void show_section(shell_state *const state, const apl_tui_section section
     shell_save_view_state(state, previous);
     state->section = section;
     shell_restore_view_state(state, section);
-    const size_t tab = apl_tui_section_tab_index(section);
-    if (tab != SIZE_MAX) {
-        apl_tui_list_select(&state->tabs, tab);
-    }
+    apl_tui_list_select(&state->tabs, tab);
     apl_error error;
     apl_error_init(&error);
     switch (section) {
@@ -111,8 +112,8 @@ static void show_section(shell_state *const state, const apl_tui_section section
             show_error_dialog(state, &error);
         }
         break;
-    default:
-        state->screen = SHELL_SCREEN_PLACEHOLDER;
+    case APL_TUI_SECTION_SETTINGS:
+    case APL_TUI_SECTION_COUNT:
         break;
     }
     sync_status_context(state);
@@ -520,7 +521,7 @@ static const char *context_key_hint(const shell_state *const state)
         return "e edit | x archive | Esc cars";
     case SHELL_SCREEN_HISTORY_LIST:
         return "Enter detail | o open | a team | f type | d preset | D dates | c clear";
-    case SHELL_SCREEN_PLACEHOLDER:
+    case SHELL_SCREEN_COUNT:
     case SHELL_SCREEN_OVERVIEW_ACTIVE:
     case SHELL_SCREEN_OVERVIEW_ALL:
     case SHELL_SCREEN_PEOPLE_LIST:
@@ -584,20 +585,6 @@ static void draw_key_hints(shell_state *const state)
                                                                   : APL_TUI_ROLE_MUTED);
     apl_tui_frame_draw_line(body, (int)(layout->body.rows - 1), line);
     apl_tui_theme_reset(body);
-}
-
-static void draw_placeholder(shell_state *const state)
-{
-    struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
-    if (body == nullptr) {
-        return;
-    }
-    char line[128];
-    (void)snprintf(line, sizeof(line), "%s is not implemented in this phase.",
-                   apl_tui_section_label(state->section));
-    apl_tui_frame_draw_line(body, 1, line);
-    apl_tui_frame_draw_line(body, 3, "Use the tab rail or , and . to switch views.");
-    apl_tui_frame_draw_line(body, 5, "No records are generated for this view.");
 }
 
 /** Draw dialog text while preserving explicit newlines and blank lines.
@@ -857,9 +844,7 @@ static void draw_screen(shell_state *const state)
             draw_parts_fitment(state);
             break;
         }
-    } else if (state->section != APL_TUI_SECTION_TEAMS) {
-        draw_placeholder(state);
-    } else {
+    } else if (state->section == APL_TUI_SECTION_TEAMS) {
         switch (state->screen) {
         case SHELL_SCREEN_WELCOME:
             draw_welcome(state);
@@ -882,7 +867,7 @@ static void draw_screen(shell_state *const state)
         case SHELL_SCREEN_CAR_DETAIL:
             draw_car_detail(state);
             break;
-        case SHELL_SCREEN_PLACEHOLDER:
+        case SHELL_SCREEN_COUNT:
         case SHELL_SCREEN_OVERVIEW_ACTIVE:
         case SHELL_SCREEN_OVERVIEW_ALL:
         case SHELL_SCREEN_PEOPLE_LIST:
@@ -903,7 +888,6 @@ static void draw_screen(shell_state *const state)
         case SHELL_SCREEN_SESSION_DETAIL:
         case SHELL_SCREEN_OUTCOME_HISTORY:
         case SHELL_SCREEN_OUTCOME_REVIEW:
-            draw_placeholder(state);
             break;
         }
     }
@@ -1339,6 +1323,10 @@ void execute_shell_command(shell_state *const state, const char *const line)
 
     switch (action.kind) {
     case APL_TUI_ACTION_SWITCH_SECTION:
+        if (action.section == APL_TUI_SECTION_SETTINGS) {
+            handle_menu_action(state, APL_TUI_MENU_ACTION_DATABASE_INFO);
+            return;
+        }
         if (parsed.request.id == APL_TUI_COMMAND_OVERVIEW) {
             handle_menu_action(state, APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE);
             return;
@@ -2633,7 +2621,7 @@ void handle_body_input(shell_state *const state, const uint32_t id)
     case SHELL_SCREEN_CAR_DETAIL:
         handle_car_detail_input(state, id);
         break;
-    case SHELL_SCREEN_PLACEHOLDER:
+    case SHELL_SCREEN_COUNT:
     case SHELL_SCREEN_OVERVIEW_ACTIVE:
     case SHELL_SCREEN_OVERVIEW_ALL:
     case SHELL_SCREEN_PEOPLE_LIST:

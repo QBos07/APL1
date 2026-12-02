@@ -15,7 +15,6 @@ static constexpr unsigned GROUP_OFFSETS[APL_TUI_MENU_GROUP_COUNT] = {
 static const apl_tui_menu_item OVERVIEW_ITEMS[] = {
     {"Active team overview", APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE, true},
     {"All teams overview", APL_TUI_MENU_ACTION_OVERVIEW_ALL, true},
-    {"Season overview (not available)", APL_TUI_MENU_ACTION_NONE, false},
 };
 
 static const apl_tui_menu_item RECORDS_ITEMS[] = {
@@ -28,7 +27,6 @@ static const apl_tui_menu_item RECORDS_ITEMS[] = {
 
 static const apl_tui_menu_item SETTINGS_ITEMS[] = {
     {"Database information", APL_TUI_MENU_ACTION_DATABASE_INFO, true},
-    {"Preferences (not available)", APL_TUI_MENU_ACTION_NONE, false},
 };
 
 static const apl_tui_menu_item HELP_ITEMS[] = {

@@ -75,7 +75,7 @@ typedef enum shell_screen {
     SHELL_SCREEN_OUTCOME_REVIEW,
     SHELL_SCREEN_OVERVIEW_ACTIVE,
     SHELL_SCREEN_OVERVIEW_ALL,
-    SHELL_SCREEN_PLACEHOLDER,
+    SHELL_SCREEN_COUNT,
 } shell_screen;
 
 typedef enum overview_row {

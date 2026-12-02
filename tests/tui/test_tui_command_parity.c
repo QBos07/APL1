@@ -532,7 +532,7 @@ typedef struct parity_route {
 } parity_route;
 
 static const parity_route BODY_ROUTES[] = {
-#define SHELL_SCREEN_CURRENT SHELL_SCREEN_PLACEHOLDER
+#define SHELL_SCREEN_CURRENT SHELL_SCREEN_COUNT
 #define WINDOW(id, name, args, summary, screen, list, handler, key, target, ...)                   \
     {APL_TUI_COMMAND_##id, name, SHELL_SCREEN_##screen, key},
 #define MENU(...)
@@ -636,7 +636,7 @@ Test(tui_command_parity, body_routes_share_window_navigation_dialogs_and_confirm
         }
         shell_screen screen = route->screen;
         uint32_t key = route->key;
-        if (screen == SHELL_SCREEN_PLACEHOLDER) {
+        if (screen == SHELL_SCREEN_COUNT) {
             if (route->id == APL_TUI_COMMAND_PARTS_FILTER ||
                 route->id == APL_TUI_COMMAND_PARTS_CLEAR) {
                 screen = SHELL_SCREEN_PART_UNIT_LIST;

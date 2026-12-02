@@ -13,11 +13,8 @@ Test(tui_menu, groups_have_explicit_entries_and_headings)
             const apl_tui_menu_item *const entry = apl_tui_menu_item_at(group, item);
             cr_assert_not_null(entry);
             cr_assert_not_null(entry->label);
-            if (entry->enabled) {
-                cr_assert_neq(entry->action, APL_TUI_MENU_ACTION_NONE);
-            } else {
-                cr_assert_eq(entry->action, APL_TUI_MENU_ACTION_NONE);
-            }
+            cr_assert(entry->enabled);
+            cr_assert_neq(entry->action, APL_TUI_MENU_ACTION_NONE);
         }
     }
 }
@@ -76,17 +73,18 @@ Test(tui_menu, group_and_item_navigation_wraps)
     cr_assert_eq(menu.item_focus, 0);
 }
 
-Test(tui_menu, disabled_entries_cannot_be_activated)
+Test(tui_menu, overview_and_settings_offer_only_working_actions)
 {
+    cr_assert_eq(apl_tui_menu_item_count(APL_TUI_MENU_OVERVIEW), 2);
+    cr_assert_eq(apl_tui_menu_item_count(APL_TUI_MENU_SETTINGS), 1);
     apl_tui_menu menu;
     apl_tui_menu_init(&menu);
     apl_tui_menu_open(&menu, APL_TUI_MENU_OVERVIEW);
-    apl_tui_menu_move_item(&menu, 2);
-    cr_assert_not_null(apl_tui_menu_item_at(APL_TUI_MENU_OVERVIEW, menu.item_focus));
-    cr_assert_not(apl_tui_menu_item_at(APL_TUI_MENU_OVERVIEW, menu.item_focus)->enabled);
-
-    cr_assert_eq(apl_tui_menu_activate(&menu), APL_TUI_MENU_ACTION_NONE);
-    cr_assert(menu.open);
+    apl_tui_menu_move_item(&menu, -1);
+    cr_assert_eq(apl_tui_menu_activate(&menu), APL_TUI_MENU_ACTION_OVERVIEW_ALL);
+    apl_tui_menu_open(&menu, APL_TUI_MENU_SETTINGS);
+    apl_tui_menu_move_item(&menu, 1);
+    cr_assert_eq(apl_tui_menu_activate(&menu), APL_TUI_MENU_ACTION_DATABASE_INFO);
 }
 
 Test(tui_menu, activation_returns_the_action_and_closes)

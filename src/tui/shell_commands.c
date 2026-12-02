@@ -4,7 +4,7 @@
 
 /* A route with CURRENT as its screen uses the current view. Other routes
  * either enter a root list or require the indicated parent record. */
-#define SHELL_SCREEN_CURRENT SHELL_SCREEN_PLACEHOLDER
+#define SHELL_SCREEN_CURRENT SHELL_SCREEN_COUNT
 
 typedef void (*window_handler)(shell_state *, uint32_t);
 
