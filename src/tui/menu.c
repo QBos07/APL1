@@ -14,7 +14,7 @@ static constexpr unsigned GROUP_OFFSETS[APL_TUI_MENU_GROUP_COUNT] = {
 
 static const apl_tui_menu_item OVERVIEW_ITEMS[] = {
     {"Active team overview", APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE, true},
-    {"All teams overview", APL_TUI_MENU_ACTION_OVERVIEW_ALL, true},
+    {"Compare teams", APL_TUI_MENU_ACTION_OVERVIEW_ALL, true},
 };
 
 static const apl_tui_menu_item RECORDS_ITEMS[] = {

@@ -107,7 +107,8 @@ Test(shell_controller, overview_scopes_records_and_routes_every_summary_at_minim
     apl_app app = {.db = db.connection};
     shell_state state = {.app = &app, .section = APL_TUI_SECTION_TEAMS};
     const apl_tui_layout layout = apl_tui_layout_compute(APL_TUI_MIN_ROWS, APL_TUI_MIN_COLS);
-    const unsigned viewport = overview_viewport_rows(layout.body.rows);
+    const unsigned viewport =
+        overview_viewport_rows(SHELL_SCREEN_OVERVIEW_ACTIVE, layout.body.rows);
     cr_assert_eq(viewport, 5);
 
     execute_shell_command(&state, "overview active");
@@ -168,11 +169,24 @@ Test(shell_controller, overview_scopes_records_and_routes_every_summary_at_minim
     perform_set_active(&state, alpha.id, &error);
     cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ALL);
     cr_assert_eq(state.list.count, 3);
-    cr_assert_eq(state.overview_teams[0].id, alpha.id);
-    cr_assert_eq(state.overview_teams[1].id, beta.id);
-    cr_assert(state.overview_teams[2].meta.archived);
-    apl_tui_list_set_viewport_rows(&state.list, viewport);
-    handle_overview_mouse(&state, NCKEY_BUTTON1, 3);
+    cr_assert_eq(state.overview_teams[0].team.id, alpha.id);
+    cr_assert_eq(state.overview_teams[1].team.id, beta.id);
+    cr_assert(state.overview_teams[2].team.meta.archived);
+    cr_assert_str_eq(state.overview_teams[0].balance, "GBP 12.30");
+    cr_assert_str_eq(state.overview_teams[0].projects, "1");
+    cr_assert_str_eq(state.overview_teams[0].events, "2");
+    cr_assert_str_eq(state.overview_teams[1].balance, "No records");
+    cr_assert_str_eq(state.overview_teams[1].projects, "0");
+    cr_assert_str_eq(state.overview_teams[1].events, "2");
+    cr_assert_str_eq(state.overview_teams[2].balance, "No currency");
+    const unsigned comparison_viewport = overview_viewport_rows(state.screen, layout.body.rows);
+    cr_assert_eq(comparison_viewport, 1);
+    apl_tui_list_set_viewport_rows(&state.list, comparison_viewport);
+    handle_overview_mouse(&state, NCKEY_BUTTON1, 5);
+    cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ALL);
+    handle_body_input(&state, NCKEY_DOWN);
+    cr_assert(apl_tui_list_index_visible(&state.list, 1));
+    handle_overview_mouse(&state, NCKEY_BUTTON1, 4);
     cr_assert_eq(state.screen, SHELL_SCREEN_TEAM_DETAIL);
     cr_assert_eq(state.detail.id, beta.id);
     cr_assert_eq(active_team_id(&state), alpha.id);
@@ -231,7 +245,7 @@ Test(shell_controller, overview_scopes_records_and_routes_every_summary_at_minim
     }
 
     free_reference_lists(&state);
-    apl_team_service_free_list(state.overview_teams);
+    free(state.overview_teams);
     apl_team_service_free_list(state.teams);
     cr_assert_eq(apl_test_db_close(&db, &error), APL_OK);
 }

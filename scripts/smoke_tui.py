@@ -745,7 +745,7 @@ class Smoke:
         self.wait_for_content("period next view", ("No teams have been added yet.",))
         self.log("switched tabs by mouse and by the ,/. keys")
         self.send_keys("m")
-        self.wait_for_content("keyboard menu dropdown", ("Active team overview",))
+        self.wait_for_content("keyboard menu dropdown", ("Active team overview", "Compare teams"))
         self.send_keys("Escape", "Escape")
         self.log("opened and closed the window menu by keyboard")
         self.click_cell(0, 3)
@@ -1187,15 +1187,19 @@ class Smoke:
         self.run_command("overview all")
         self.wait_for_content(
             "populated all-teams overview",
-            ("All teams (* active)", "* Ferrari", "McLaren", "Red Bull"),
+            (
+                "Team comparison", "All teams (* active)", "* Ferrari", "McLaren", "Red Bull",
+                "Balance: EUR 800.00", "Projects: 1  Events: 1",
+                "Balance: No currency", "Projects: 0  Events: 0",
+            ),
         )
-        self.click_cell(4, 25)
+        self.click_cell(7, 25)
         self.wait_for_content(
             "mouse overview link opens another team", ("Name: McLaren", "Team: Ferrari")
         )
         if self.database_query("SELECT active_team_id FROM app_settings WHERE id = 1;") != (1,):
             self.fail("opening another team from the all-teams overview changed the active team")
-        self.log("overview summaries and directory links preserved the active-team scope")
+        self.log("overview summaries and comparison links preserved the active-team scope")
         self.run_command("tl")
         self.wait_for_content("return to teams after parts", ("Ferrari", "McLaren"))
 
@@ -1314,6 +1318,16 @@ class Smoke:
         self.wait_for_content("compact overview scroll and truncation", ("Events: 2026-02-15", "\u2026"))
         self.click_cell(7, 22)
         self.wait_for_content("compact mouse summary link", ("Events | Team:", "Search: all"))
+
+        self.run_command("overview all")
+        self.wait_for_content("compact team comparison", ("Team comparison", "Balance: EUR 800.00"))
+        self.send_keys("Down")
+        self.wait_for_content(
+            "compact comparison scrolls to the next team",
+            ("> McLaren", "Balance: No currency", "Proj:0  Events:0"),
+        )
+        self.click_cell(5, 24)
+        self.wait_for_content("compact comparison opens team detail", ("Name: McLaren",))
 
         self.click_cell(0, 22)
         self.wait_for_content("compact Settings menu", ("Database information",))

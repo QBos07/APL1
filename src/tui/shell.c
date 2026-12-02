@@ -190,7 +190,7 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
         return;
     case APL_TUI_MENU_ACTION_OVERVIEW_ALL:
         show_section(state, APL_TUI_SECTION_OVERVIEW, SHELL_SCREEN_OVERVIEW_ALL);
-        set_status(state, "All teams overview. * marks the active team.");
+        set_status(state, "Team comparison. * marks the active team.");
         apl_tui_focus_set(&state->focus, APL_TUI_FOCUS_BODY);
         return;
     case APL_TUI_MENU_ACTION_OPEN_PEOPLE:
@@ -2773,7 +2773,7 @@ apl_status apl_tui_shell_run(const apl_tui *const tui, const apl_app *const app,
                  state.screen != SHELL_SCREEN_MONEY_DETAIL)) {
                 list_rows = (layout->body.rows > 4) ? layout->body.rows - 4 : 0;
             } else if (state.section == APL_TUI_SECTION_OVERVIEW) {
-                list_rows = overview_viewport_rows(layout->body.rows);
+                list_rows = overview_viewport_rows(state.screen, layout->body.rows);
             }
             apl_tui_list_set_viewport_rows(&state.list, list_rows);
             apl_tui_frame_begin(&state.frame);
@@ -2820,7 +2820,7 @@ apl_status apl_tui_shell_run(const apl_tui *const tui, const apl_app *const app,
     }
     apl_tui_frame_stop(&state.frame);
     apl_team_service_free_list(state.teams);
-    apl_team_service_free_list(state.overview_teams);
+    free(state.overview_teams);
     free_reference_lists(&state);
     free_picker_teams(&state);
     if (status == APL_OK) {

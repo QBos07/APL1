@@ -88,6 +88,13 @@ typedef enum overview_row {
     OVERVIEW_ROW_COUNT,
 } overview_row;
 
+typedef struct overview_team_summary {
+    apl_team team;
+    char balance[48];
+    char projects[32];
+    char events[32];
+} overview_team_summary;
+
 typedef enum shell_pending_action {
     SHELL_PENDING_NONE = 0,
     SHELL_PENDING_ARCHIVE_TEAM,
@@ -219,7 +226,7 @@ typedef struct shell_state {
     int64_t last_mouse_ms;
     apl_tui_list list;
     char overview_values[OVERVIEW_ROW_COUNT][192];
-    apl_team *overview_teams;
+    overview_team_summary *overview_teams;
     bool overview_teams_unavailable;
     apl_tui_list section_lists[APL_TUI_SECTION_COUNT];
     apl_tui_list tabs;
@@ -406,7 +413,7 @@ void sync_status_context(shell_state *state);
 void draw_overview(shell_state *state);
 void load_active_overview(shell_state *state);
 void load_all_teams_overview(shell_state *state);
-unsigned overview_viewport_rows(unsigned body_rows);
+unsigned overview_viewport_rows(shell_screen screen, unsigned body_rows);
 void handle_overview_input(shell_state *state, uint32_t id);
 void handle_overview_mouse(shell_state *state, uint32_t id, unsigned body_row);
 void handle_window_input(shell_state *state, const ncinput *input);
