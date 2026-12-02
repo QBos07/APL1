@@ -77,6 +77,12 @@ typedef enum shell_screen {
     SHELL_SCREEN_PLACEHOLDER,
 } shell_screen;
 
+typedef enum overview_row {
+    OVERVIEW_PEOPLE = 0,
+    OVERVIEW_SEASONS,
+    OVERVIEW_ROW_COUNT,
+} overview_row;
+
 typedef enum shell_pending_action {
     SHELL_PENDING_NONE = 0,
     SHELL_PENDING_ARCHIVE_TEAM,
@@ -206,6 +212,7 @@ typedef struct shell_state {
     int64_t last_click_ms;
     int64_t last_mouse_ms;
     apl_tui_list list;
+    char overview_values[OVERVIEW_ROW_COUNT][192];
     apl_tui_list section_lists[APL_TUI_SECTION_COUNT];
     apl_tui_list tabs;
     apl_activity_filter history_filter;
@@ -389,6 +396,10 @@ unsigned budget_form_error_field(const apl_error *error);
 apl_status refresh_active(shell_state *state, apl_error *error);
 void sync_status_context(shell_state *state);
 void draw_overview(shell_state *state);
+void load_active_overview(shell_state *state);
+unsigned overview_viewport_rows(unsigned body_rows);
+void handle_overview_input(shell_state *state, uint32_t id);
+void handle_overview_mouse(shell_state *state, uint32_t id, unsigned body_row);
 apl_status detect_any_teams(shell_state *state, apl_error *error);
 int64_t active_team_id(const shell_state *state);
 apl_status refresh_teams(shell_state *state, int64_t preferred_id, apl_error *error);

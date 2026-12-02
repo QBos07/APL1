@@ -309,7 +309,7 @@ Goal: replace overview placeholders with useful views and make menus and
 application/database information accurate and discoverable.
 
 - [x] **9.1 Add active-team overview shell.** Replace the placeholder screen with a titled view that identifies the active team and handles the no-active-team state. [Work item](work-items/phase-9/9.1-active-team-overview-shell.md)
-- [ ] **9.2 Add people and season overview rows.** Show small counts/active season from existing services and link to People/Seasons; test empty states. [Work item](work-items/phase-9/9.2-people-season-overview.md)
+- [x] **9.2 Add people and season overview rows.** Show small counts/active season from existing services and link to People/Seasons; test empty states. [Work item](work-items/phase-9/9.2-people-season-overview.md)
 - [ ] **9.3 Add money overview row.** Show the existing ledger balance (and currency) for the active team, with a route to Money and a clear no-data state. [Work item](work-items/phase-9/9.3-money-overview.md)
 - [ ] **9.4 Add development/parts overview rows.** Show compact active-team project/part summaries only where existing queries support them; link to their views. [Work item](work-items/phase-9/9.4-development-parts-overview.md)
 - [ ] **9.5 Add events overview row.** Show the next/recent event summary if available, otherwise a clear empty state; link to Events. [Work item](work-items/phase-9/9.5-events-overview.md)

@@ -6,6 +6,42 @@
 #include "tui/shell_internal.h"
 #include "test_support.h"
 
+Test(shell_controller, overview_distinguishes_empty_people_and_unselected_season)
+{
+    char dir[APL_TEST_DIR_MAX], path[APL_TEST_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(apl_test_temp_dir(dir, sizeof(dir), &error), APL_OK);
+    (void)snprintf(path, sizeof(path), "%s/data.sqlite3", dir);
+    apl_app app = {};
+    const apl_app_config config = {.database_path = path};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
+    shell_state state = {.app = &app, .active_status = APL_ACTIVE_TEAM_ACTIVE};
+    cr_assert_eq(apl_team_service_create(&app, "Alpha", "", &state.active_team, &error), APL_OK);
+
+    handle_menu_action(&state, APL_TUI_MENU_ACTION_OVERVIEW_ACTIVE);
+    cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ACTIVE);
+    cr_assert_str_eq(state.overview_values[OVERVIEW_PEOPLE], "No drivers");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_SEASONS], "None selected");
+
+    apl_season season = {};
+    cr_assert_eq(apl_season_service_create(&app, state.active_team.id, "2026", "2026-01-01", "",
+                                           "", &season, &error),
+                 APL_OK);
+    state.selected_season_id = season.id;
+    execute_shell_command(&state, "overview active");
+    cr_assert_str_eq(state.overview_values[OVERVIEW_SEASONS], "2026");
+    handle_body_input(&state, NCKEY_DOWN);
+    handle_body_input(&state, NCKEY_ENTER);
+    cr_assert_eq(state.screen, SHELL_SCREEN_SEASON_LIST);
+    cr_assert_eq(state.season_count, 1);
+
+    free_reference_lists(&state);
+    apl_team_service_free_list(state.teams);
+    apl_app_stop(&app);
+    cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
+}
+
 Test(shell_controller, history_filter_counts_include_all)
 {
     cr_assert_eq(history_entity_filter_count(), 16);

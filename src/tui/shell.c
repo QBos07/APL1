@@ -58,6 +58,7 @@ void set_section(shell_state *const state, const apl_tui_section section)
     switch (section) {
     case APL_TUI_SECTION_OVERVIEW:
         state->screen = SHELL_SCREEN_OVERVIEW_ACTIVE;
+        load_active_overview(state);
         break;
     case APL_TUI_SECTION_TEAMS:
         if (refresh_teams(state, active_team_id(state), &error) != APL_OK) {
@@ -382,6 +383,9 @@ static void draw_team_switcher(shell_state *const state)
 
 static const char *context_key_hint(const shell_state *const state)
 {
+    if (state->screen == SHELL_SCREEN_OVERVIEW_ACTIVE && state->list.count > 0) {
+        return "Up/Down | Enter open";
+    }
     if (state->section == APL_TUI_SECTION_PEOPLE) {
         return (state->screen == SHELL_SCREEN_PERSON_DETAIL)
                    ? "m membership | d end | e edit | x archive | Esc back"
@@ -2140,6 +2144,12 @@ static void handle_mouse(shell_state *const state, const ncinput *const input)
         }
     }
 
+    if (state->screen == SHELL_SCREEN_OVERVIEW_ACTIVE) {
+        if (layout != nullptr && point_in_rect(layout->body, input->y, input->x)) {
+            handle_overview_mouse(state, input->id, (unsigned)(input->y - (int)layout->body.y));
+        }
+        return;
+    }
     if (state->section == APL_TUI_SECTION_PEOPLE) {
         if (state->screen == SHELL_SCREEN_PEOPLE_LIST) {
             handle_list_mouse(state, input);
@@ -2444,6 +2454,10 @@ static void handle_input(shell_state *const state, const ncinput *const input)
 
 void handle_body_input(shell_state *const state, const uint32_t id)
 {
+    if (state->screen == SHELL_SCREEN_OVERVIEW_ACTIVE) {
+        handle_overview_input(state, id);
+        return;
+    }
     if (state->section == APL_TUI_SECTION_PEOPLE) {
         if (state->screen == SHELL_SCREEN_PERSON_DETAIL) {
             handle_person_detail_input(state, id);
@@ -2667,6 +2681,8 @@ apl_status apl_tui_shell_run(const apl_tui *const tui, const apl_app *const app,
                 (state.section == APL_TUI_SECTION_MONEY &&
                  state.screen != SHELL_SCREEN_MONEY_DETAIL)) {
                 list_rows = (layout->body.rows > 4) ? layout->body.rows - 4 : 0;
+            } else if (state.screen == SHELL_SCREEN_OVERVIEW_ACTIVE) {
+                list_rows = overview_viewport_rows(layout->body.rows);
             }
             apl_tui_list_set_viewport_rows(&state.list, list_rows);
             apl_tui_frame_begin(&state.frame);
