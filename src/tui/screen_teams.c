@@ -151,6 +151,8 @@ void perform_set_active(shell_state *const state, const int64_t team_id, apl_err
             handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_CARS);
         } else if (previous_screen == SHELL_SCREEN_BUDGET_LIST) {
             handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_BUDGETS);
+        } else if (previous_screen == SHELL_SCREEN_OVERVIEW_ALL) {
+            handle_menu_action(state, APL_TUI_MENU_ACTION_OVERVIEW_ALL);
         } else {
             set_section(state, state->section);
         }
@@ -392,7 +394,12 @@ void open_selected_detail(shell_state *const state)
     if (team == nullptr) {
         return;
     }
-    state->detail = *team;
+    open_team_detail(state, *team);
+}
+
+void open_team_detail(shell_state *const state, const apl_team team)
+{
+    state->detail = team;
     state->screen = SHELL_SCREEN_TEAM_DETAIL;
     set_status(state, "Press e to edit, s to set active, x to archive, Esc to go back.");
 }

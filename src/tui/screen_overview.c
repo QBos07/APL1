@@ -107,33 +107,65 @@ static const char *const OVERVIEW_LABELS[OVERVIEW_ROW_COUNT] = {
     [OVERVIEW_PARTS] = "Parts",   [OVERVIEW_EVENTS] = "Events",
 };
 
-void draw_overview(shell_state *const state)
+void load_all_teams_overview(shell_state *const state)
 {
-    struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
-    if (body == nullptr) {
-        return;
-    }
+    apl_team_service_free_list(state->overview_teams);
+    state->overview_teams = nullptr;
+    size_t count = 0;
+    state->overview_teams_unavailable =
+        apl_team_service_list(state->app, true, &state->overview_teams, &count, nullptr) != APL_OK;
+    apl_tui_list_set_count(&state->list, count);
+}
 
+static bool draw_overview_scope(const shell_state *const state, struct ncplane *const body)
+{
     apl_tui_frame_draw_line(body, 0, "Overview");
-
+    if (state->screen == SHELL_SCREEN_OVERVIEW_ALL) {
+        apl_tui_frame_draw_line(body, 1, "All teams");
+        if (state->overview_teams_unavailable) {
+            apl_tui_frame_draw_line(body, 2, "Teams unavailable.");
+        } else if (state->list.count == 0) {
+            apl_tui_frame_draw_line(body, 2, "No teams recorded.");
+            apl_tui_frame_draw_line(body, 3, "Use Teams to add one.");
+        }
+        return state->list.count > 0;
+    }
     if (active_team_id(state) == 0) {
         apl_tui_frame_draw_line(body, 1, "No active team.");
         apl_tui_frame_draw_line(body, 2, "Use Teams to create");
         apl_tui_frame_draw_line(body, 3, "or select a team.");
-        return;
+        return false;
     }
 
     char scope[sizeof(state->active_team.name) + sizeof("Active team: ")];
     (void)snprintf(scope, sizeof(scope), "Active team: %s", state->active_team.name);
     apl_tui_frame_draw_line(body, 1, scope);
+    return true;
+}
+
+void draw_overview(shell_state *const state)
+{
+    struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
+    if (body == nullptr || !draw_overview_scope(state, body)) {
+        return;
+    }
 
     const size_t visible = apl_tui_list_visible_count(&state->list);
     for (size_t row = 0; row < visible; ++row) {
         const size_t index = state->list.offset + row;
         const bool selected = index == state->list.selected;
         char line[256];
-        (void)snprintf(line, sizeof(line), "%c %s: %s", selected ? '>' : ' ',
-                       OVERVIEW_LABELS[index], state->overview_values[index]);
+        const char marker = selected ? '>' : ' ';
+        if (state->screen == SHELL_SCREEN_OVERVIEW_ALL) {
+            const apl_team *const team = &state->overview_teams[index];
+            const char *const status = team->id == active_team_id(state)
+                                           ? "* "
+                                           : (team->meta.archived ? "Archived: " : "");
+            (void)snprintf(line, sizeof(line), "%c %s%s", marker, status, team->name);
+        } else {
+            (void)snprintf(line, sizeof(line), "%c %s: %s", marker, OVERVIEW_LABELS[index],
+                           state->overview_values[index]);
+        }
         apl_tui_theme_apply(&state->theme, body,
                             selected && state->focus.region == APL_TUI_FOCUS_BODY
                                 ? APL_TUI_ROLE_SELECTION
@@ -146,6 +178,14 @@ void draw_overview(shell_state *const state)
 void handle_overview_input(shell_state *const state, const uint32_t id)
 {
     if (handle_body_list_navigation(state, id) || id != NCKEY_ENTER || state->list.count == 0) {
+        return;
+    }
+    if (state->screen == SHELL_SCREEN_OVERVIEW_ALL) {
+        const apl_team team = state->overview_teams[state->list.selected];
+        set_section(state, APL_TUI_SECTION_TEAMS);
+        if (!apl_tui_dialog_active(&state->dialog)) {
+            open_team_detail(state, team);
+        }
         return;
     }
     switch ((overview_row)state->list.selected) {

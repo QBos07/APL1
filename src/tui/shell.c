@@ -37,7 +37,8 @@
 static void open_current_list_record(shell_state *state);
 static void handle_input(shell_state *state, const ncinput *input);
 
-void set_section(shell_state *const state, const apl_tui_section section)
+static void show_section(shell_state *const state, const apl_tui_section section,
+                         const shell_screen overview_screen)
 {
     state->history_return_pending = false;
     if (state->section == APL_TUI_SECTION_EVENTS)
@@ -57,8 +58,15 @@ void set_section(shell_state *const state, const apl_tui_section section)
     apl_error_init(&error);
     switch (section) {
     case APL_TUI_SECTION_OVERVIEW:
-        state->screen = SHELL_SCREEN_OVERVIEW_ACTIVE;
-        load_active_overview(state);
+        if (state->screen != overview_screen) {
+            apl_tui_list_home(&state->list);
+        }
+        state->screen = overview_screen;
+        if (overview_screen == SHELL_SCREEN_OVERVIEW_ALL) {
+            load_all_teams_overview(state);
+        } else {
+            load_active_overview(state);
+        }
         break;
     case APL_TUI_SECTION_TEAMS:
         if (refresh_teams(state, active_team_id(state), &error) != APL_OK) {
@@ -108,6 +116,12 @@ void set_section(shell_state *const state, const apl_tui_section section)
     }
     sync_status_context(state);
 }
+
+void set_section(shell_state *const state, const apl_tui_section section)
+{
+    show_section(state, section, SHELL_SCREEN_OVERVIEW_ACTIVE);
+}
+
 void switch_section(shell_state *const state, const bool forward)
 {
     set_section(state, forward ? apl_tui_section_next(state->section)
@@ -123,9 +137,8 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
         apl_tui_focus_set(&state->focus, APL_TUI_FOCUS_BODY);
         return;
     case APL_TUI_MENU_ACTION_OVERVIEW_ALL:
-        set_section(state, APL_TUI_SECTION_OVERVIEW);
-        state->screen = SHELL_SCREEN_PLACEHOLDER;
-        set_status(state, "All-teams overview is not implemented in this phase.");
+        show_section(state, APL_TUI_SECTION_OVERVIEW, SHELL_SCREEN_OVERVIEW_ALL);
+        set_status(state, "All teams overview. * marks the active team.");
         apl_tui_focus_set(&state->focus, APL_TUI_FOCUS_BODY);
         return;
     case APL_TUI_MENU_ACTION_OPEN_PEOPLE:
@@ -383,7 +396,7 @@ static void draw_team_switcher(shell_state *const state)
 
 static const char *context_key_hint(const shell_state *const state)
 {
-    if (state->screen == SHELL_SCREEN_OVERVIEW_ACTIVE && state->list.count > 0) {
+    if (state->section == APL_TUI_SECTION_OVERVIEW && state->list.count > 0) {
         return "Up/Down | Enter open";
     }
     if (state->section == APL_TUI_SECTION_PEOPLE) {
@@ -463,6 +476,7 @@ static const char *context_key_hint(const shell_state *const state)
         return "Enter detail | o open | a team | f type | d preset | D dates | c clear";
     case SHELL_SCREEN_PLACEHOLDER:
     case SHELL_SCREEN_OVERVIEW_ACTIVE:
+    case SHELL_SCREEN_OVERVIEW_ALL:
     case SHELL_SCREEN_PEOPLE_LIST:
     case SHELL_SCREEN_PERSON_DETAIL:
     case SHELL_SCREEN_MONEY_LIST:
@@ -726,7 +740,7 @@ static void draw_screen(shell_state *const state)
     draw_tab_rail(state);
     draw_team_switcher(state);
 
-    if (state->screen == SHELL_SCREEN_OVERVIEW_ACTIVE) {
+    if (state->section == APL_TUI_SECTION_OVERVIEW) {
         draw_overview(state);
     } else if (state->section == APL_TUI_SECTION_PEOPLE) {
         if (state->screen == SHELL_SCREEN_PERSON_DETAIL) {
@@ -797,6 +811,7 @@ static void draw_screen(shell_state *const state)
             break;
         case SHELL_SCREEN_PLACEHOLDER:
         case SHELL_SCREEN_OVERVIEW_ACTIVE:
+        case SHELL_SCREEN_OVERVIEW_ALL:
         case SHELL_SCREEN_PEOPLE_LIST:
         case SHELL_SCREEN_PERSON_DETAIL:
         case SHELL_SCREEN_HISTORY_LIST:
@@ -2144,7 +2159,7 @@ static void handle_mouse(shell_state *const state, const ncinput *const input)
         }
     }
 
-    if (state->screen == SHELL_SCREEN_OVERVIEW_ACTIVE) {
+    if (state->section == APL_TUI_SECTION_OVERVIEW) {
         if (layout != nullptr && point_in_rect(layout->body, input->y, input->x)) {
             handle_overview_mouse(state, input->id, (unsigned)(input->y - (int)layout->body.y));
         }
@@ -2454,7 +2469,7 @@ static void handle_input(shell_state *const state, const ncinput *const input)
 
 void handle_body_input(shell_state *const state, const uint32_t id)
 {
-    if (state->screen == SHELL_SCREEN_OVERVIEW_ACTIVE) {
+    if (state->section == APL_TUI_SECTION_OVERVIEW) {
         handle_overview_input(state, id);
         return;
     }
@@ -2547,6 +2562,7 @@ void handle_body_input(shell_state *const state, const uint32_t id)
         break;
     case SHELL_SCREEN_PLACEHOLDER:
     case SHELL_SCREEN_OVERVIEW_ACTIVE:
+    case SHELL_SCREEN_OVERVIEW_ALL:
     case SHELL_SCREEN_PEOPLE_LIST:
     case SHELL_SCREEN_PERSON_DETAIL:
     case SHELL_SCREEN_HISTORY_LIST:
@@ -2681,7 +2697,7 @@ apl_status apl_tui_shell_run(const apl_tui *const tui, const apl_app *const app,
                 (state.section == APL_TUI_SECTION_MONEY &&
                  state.screen != SHELL_SCREEN_MONEY_DETAIL)) {
                 list_rows = (layout->body.rows > 4) ? layout->body.rows - 4 : 0;
-            } else if (state.screen == SHELL_SCREEN_OVERVIEW_ACTIVE) {
+            } else if (state.section == APL_TUI_SECTION_OVERVIEW) {
                 list_rows = overview_viewport_rows(layout->body.rows);
             }
             apl_tui_list_set_viewport_rows(&state.list, list_rows);
@@ -2729,6 +2745,7 @@ apl_status apl_tui_shell_run(const apl_tui *const tui, const apl_app *const app,
     }
     apl_tui_frame_stop(&state.frame);
     apl_team_service_free_list(state.teams);
+    apl_team_service_free_list(state.overview_teams);
     free_reference_lists(&state);
     free_picker_teams(&state);
     if (status == APL_OK) {

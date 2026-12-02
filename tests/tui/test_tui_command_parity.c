@@ -18,6 +18,7 @@ static void init_shell(shell_state *const state, apl_app *const app, const apl_t
 
 static void free_shell(shell_state *const state)
 {
+    apl_team_service_free_list(state->overview_teams);
     free_reference_lists(state);
     apl_team_service_free_list(state->teams);
 }
@@ -461,7 +462,14 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     cancel_dialog(&state);
     execute_shell_command(&state, "overview all");
     cr_assert_eq(state.section, APL_TUI_SECTION_OVERVIEW);
-    cr_assert_not_null(strstr(state.status.message, "All-teams"));
+    cr_assert_eq(state.screen, SHELL_SCREEN_OVERVIEW_ALL);
+    cr_assert_eq(state.list.count, 2);
+    execute_shell_command(&state, "select 2");
+    const int64_t opened_team = state.overview_teams[state.list.selected].id;
+    handle_body_input(&state, NCKEY_ENTER);
+    cr_assert_eq(state.screen, SHELL_SCREEN_TEAM_DETAIL);
+    cr_assert_eq(state.detail.id, opened_team);
+    cr_assert_eq(active_team_id(&state), team.id);
     free_shell(&state);
     cr_assert_eq(apl_test_db_close(&db, &error), APL_OK);
 }
