@@ -7,6 +7,18 @@ unsigned overview_viewport_rows(const unsigned body_rows)
     return body_rows > FIRST_OVERVIEW_ROW + 1 ? body_rows - FIRST_OVERVIEW_ROW - 1 : 0;
 }
 
+static void format_count(char *const value, const size_t size, const apl_status status,
+                         const size_t count, const char *const singular, const char *const plural)
+{
+    if (status != APL_OK) {
+        (void)snprintf(value, size, "Unavailable");
+    } else if (count == 0) {
+        (void)snprintf(value, size, "No %s", plural);
+    } else {
+        (void)snprintf(value, size, "%zu %s", count, count == 1 ? singular : plural);
+    }
+}
+
 void load_active_overview(shell_state *const state)
 {
     const int64_t team_id = active_team_id(state);
@@ -17,20 +29,13 @@ void load_active_overview(shell_state *const state)
 
     apl_driver *drivers = nullptr;
     size_t count = 0;
-    char *const people = state->overview_values[OVERVIEW_PEOPLE];
-    if (apl_driver_service_list_for_team(state->app, team_id, false, &drivers, &count, nullptr) !=
-        APL_OK) {
-        (void)snprintf(people, sizeof(state->overview_values[0]), "Unavailable");
-    } else if (count == 0) {
-        (void)snprintf(people, sizeof(state->overview_values[0]), "No drivers");
-    } else {
-        (void)snprintf(people, sizeof(state->overview_values[0]), "%zu %s", count,
-                       count == 1 ? "driver" : "drivers");
-    }
+    const size_t size = sizeof(state->overview_values[0]);
+    apl_status status =
+        apl_driver_service_list_for_team(state->app, team_id, false, &drivers, &count, nullptr);
+    format_count(state->overview_values[OVERVIEW_PEOPLE], size, status, count, "driver", "drivers");
     apl_driver_service_free_list(drivers);
 
     char *const seasons = state->overview_values[OVERVIEW_SEASONS];
-    const size_t size = sizeof(state->overview_values[0]);
     apl_season selected = {};
     if (state->selected_season_id == 0) {
         (void)snprintf(seasons, size, "None selected");
@@ -54,12 +59,25 @@ void load_active_overview(shell_state *const state)
     } else {
         (void)apl_money_format(&totals.balance, money, size);
     }
+
+    apl_project *projects = nullptr;
+    const apl_project_filter project_filter = {.team_id = team_id};
+    status = apl_project_service_list(state->app, &project_filter, &projects, &count, nullptr);
+    format_count(state->overview_values[OVERVIEW_DEVELOPMENT], size, status, count, "project",
+                 "projects");
+    apl_project_service_free_list(projects);
+
+    apl_part_unit *units = nullptr;
+    const apl_part_unit_filter unit_filter = {.team_id = team_id};
+    status = apl_part_unit_service_list(state->app, &unit_filter, &units, &count, nullptr);
+    format_count(state->overview_values[OVERVIEW_PARTS], size, status, count, "unit", "units");
+    apl_part_unit_service_free_list(units);
 }
 
 static const char *const OVERVIEW_LABELS[OVERVIEW_ROW_COUNT] = {
-    [OVERVIEW_PEOPLE] = "People",
-    [OVERVIEW_SEASONS] = "Seasons",
-    [OVERVIEW_MONEY] = "Money",
+    [OVERVIEW_PEOPLE] = "People", [OVERVIEW_SEASONS] = "Seasons",
+    [OVERVIEW_MONEY] = "Money",   [OVERVIEW_DEVELOPMENT] = "Development",
+    [OVERVIEW_PARTS] = "Parts",
 };
 
 void draw_overview(shell_state *const state)
@@ -112,6 +130,12 @@ void handle_overview_input(shell_state *const state, const uint32_t id)
         break;
     case OVERVIEW_MONEY:
         handle_menu_action(state, APL_TUI_MENU_ACTION_OPEN_MONEY);
+        break;
+    case OVERVIEW_DEVELOPMENT:
+        set_section(state, APL_TUI_SECTION_DEVELOPMENT);
+        break;
+    case OVERVIEW_PARTS:
+        set_section(state, APL_TUI_SECTION_PARTS);
         break;
     case OVERVIEW_ROW_COUNT:
         break;
