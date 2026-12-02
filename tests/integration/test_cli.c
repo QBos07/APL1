@@ -15,7 +15,7 @@
 /* Process-level smoke checks for the interactive launch (FH-11/FH-12). They
  * deliberately avoid a terminal driver: the help and usage paths must work
  * headless, and the no-terminal path must fail before creating a database.
- * The `--database` success path is exercised by the opt-in tmux harness
+ * The `--database` success path is exercised by the opt-in xterm harness
  * (scripts/smoke_tui.py) because Notcurses needs a real terminal. */
 
 #ifndef APL1_BINARY_PATH
@@ -29,8 +29,9 @@ static int run_headless(char *const argv[], const int stdin_fd)
     cr_assert_geq(devnull, 0);
 
     const pid_t pid = fork();
-    cr_assert_geq(pid, 0, "fork failed: %s", strerror(errno));
 
+    /* Criterion reports even passing assertions in --full-stats mode.
+     * The child must reach exec without reporting assertions under its PID. */
     if (pid == 0) {
         if (dup2(stdin_fd, STDIN_FILENO) < 0 || dup2(devnull, STDOUT_FILENO) < 0 ||
             dup2(devnull, STDERR_FILENO) < 0) {
@@ -41,6 +42,7 @@ static int run_headless(char *const argv[], const int stdin_fd)
         _exit(127);
     }
 
+    cr_assert_geq(pid, 0, "fork failed: %s", strerror(errno));
     close(devnull);
     int status = 0;
     cr_assert_eq(waitpid(pid, &status, 0), pid);

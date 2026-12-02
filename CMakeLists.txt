@@ -150,6 +150,12 @@ if(BUILD_TESTING)
         COMMAND apl1_tests
     )
 
+    add_test(
+        NAME apl1_cli_full_stats
+        COMMAND apl1_tests --full-stats --filter "cli/*"
+    )
+    set_tests_properties(apl1_cli_full_stats PROPERTIES TIMEOUT 20)
+
     add_executable(apl1_tui_tests
         tests/tui/test_tui_action.c
         tests/tui/test_tui_command.c
