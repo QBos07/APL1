@@ -1357,6 +1357,29 @@ class Smoke:
             == ("Ferrari",),
         )
         self.log("relaunch shows the persisted active team")
+        self.run_command("view money")
+        self.wait_for_content(
+            "reopened ledger",
+            ("Money: Ferrari", "Balance: EUR 800.00", "Opening balance", "Test tyres", "Reversal", "Adjustment"),
+        )
+        self.run_command("money show 2")
+        self.wait_for_content(
+            "reopened original expense and its corrections",
+            ("Entry ID: #2", "EUR -250.00", "Test tyres", "Reversal", "Adjustment"),
+        )
+        for correction_id, kind, amount in ((3, "Reversal", "250.00"), (4, "Adjustment", "-200.00")):
+            self.run_command(f"money show {correction_id}")
+            self.wait_for_content(
+                f"reopened {kind.lower()} relationship",
+                (f"Entry ID: #{correction_id}", kind, f"EUR {amount}", "Corrects entry #2"),
+            )
+        self.run_command("budget report")
+        self.wait_for_content(
+            "reopened budget report",
+            ("Budget report: Ferrari", "2026-01-01..2026-01-31", "Tyres",
+             "EUR 300.00", "EUR 200.00", "remaining EUR 100.00"),
+        )
+        self.log("reopened ledger preserved its balance, correction links, and budget variance")
         self.run_command("event show 1")
         self.run_command("session show 1")
         self.wait_for_content("persisted command outcome", ("Charles Leclerc", "laps:0"))

@@ -335,7 +335,7 @@ Goal: verify the integrated product against the requirements before expanding sc
 
 - [x] **10.1 Review first-run and empty states.** Walk through a new database and ensure every empty view offers an appropriate next action without creating data. [Work item](work-items/phase-10/10.1-first-run-empty-state-review.md)
 - [x] **10.2 Test end-to-end team isolation.** Verify team A's money, parts, and events never appear in team B's default views. [Work item](work-items/phase-10/10.2-team-isolation-workflow.md)
-- [ ] **10.3 Test end-to-end money workflow.** Opening balance → expense → correction → budget report, including persistence after reopen. [Work item](work-items/phase-10/10.3-money-workflow.md)
+- [x] **10.3 Test end-to-end money workflow.** Opening balance → expense → correction → budget report, including persistence after reopen. [Work item](work-items/phase-10/10.3-money-workflow.md)
 - [ ] **10.4 Test development/parts workflow.** Log a project update and part replacement with linked transaction and inspect their history. [Work item](work-items/phase-10/10.4-development-parts-workflow.md)
 - [ ] **10.5 Test event/outcome workflow.** Create event/session/outcomes, correct one, and inspect missing-data behavior. [Work item](work-items/phase-10/10.5-event-outcome-workflow.md)
 - [x] **10.6 Review database error handling.** Exercise locked/unwritable/corrupt or migration-failure cases where practical; show actionable messages and avoid partial writes. [Work item](work-items/phase-10/10.6-database-error-handling.md)
