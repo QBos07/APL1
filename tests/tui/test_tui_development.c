@@ -22,8 +22,10 @@ static void open_test_app(apl_app *const app, char *const dir, const size_t dir_
     cr_assert_eq(apl_app_start(app, &config, error), APL_OK);
 }
 
-static void close_test_app(apl_app *const app, char *const dir, apl_error *const error)
+static void close_test_app(shell_state *const state, apl_app *const app, char *const dir,
+                           apl_error *const error)
 {
+    free_reference_lists(state);
     apl_app_stop(app);
     cr_assert_eq(apl_test_remove_temp_dir(dir, error), APL_OK);
 }
@@ -100,7 +102,7 @@ Test(tui_development, detail_loads_timeline_and_linked_costs_and_returns_from_mo
     cr_assert_eq(state.section, APL_TUI_SECTION_MONEY);
     cr_assert_eq(state.screen, SHELL_SCREEN_BUDGET_LIST);
 
-    close_test_app(&app, dir, &err);
+    close_test_app(&state, &app, dir, &err);
 }
 
 Test(tui_development, filters_and_empty_detail_states_stay_explicit)
@@ -181,7 +183,7 @@ Test(tui_development, filters_and_empty_detail_states_stay_explicit)
     cr_assert_eq(state.project_cost.actual_cost.minor_units, 0);
     cr_assert_eq(state.project_cost.entry_count, 0);
 
-    close_test_app(&app, dir, &err);
+    close_test_app(&state, &app, dir, &err);
 }
 
 Test(tui_development, prefilled_create_form_preserves_values_and_cancel_writes_nothing)
@@ -225,7 +227,7 @@ Test(tui_development, prefilled_create_form_preserves_values_and_cancel_writes_n
     cr_assert_eq(count, 0);
     apl_project_service_free_list(projects);
 
-    close_test_app(&app, dir, &err);
+    close_test_app(&state, &app, dir, &err);
 }
 
 Test(tui_development, project_form_resolves_season_and_car_labels)
@@ -263,7 +265,7 @@ Test(tui_development, project_form_resolves_season_and_car_labels)
                      "season 'No Such Season' was not found for this team; leave the field blank "
                      "or use an existing season");
 
-    close_test_app(&app, dir, &err);
+    close_test_app(&state, &app, dir, &err);
 }
 
 Test(tui_development, expense_form_links_to_project_by_name)
@@ -305,7 +307,7 @@ Test(tui_development, expense_form_links_to_project_by_name)
     cr_assert_eq(count, 1);
     apl_ledger_service_free_list(entries);
 
-    close_test_app(&app, dir, &err);
+    close_test_app(&state, &app, dir, &err);
 }
 
 Test(tui_development, project_budget_report_and_archive_are_project_scoped)
@@ -347,7 +349,7 @@ Test(tui_development, project_budget_report_and_archive_are_project_scoped)
     cr_assert_eq(state.budget_row_count, 1);
     cr_assert(state.budget_rows[0].archived);
 
-    close_test_app(&app, dir, &err);
+    close_test_app(&state, &app, dir, &err);
 }
 
 Test(tui_development, budget_enter_edits_a_plan_and_never_creates_from_an_actual_row)
@@ -431,5 +433,5 @@ Test(tui_development, budget_enter_edits_a_plan_and_never_creates_from_an_actual
     cr_assert_eq(state.screen, SHELL_SCREEN_PROJECT_DETAIL);
     cr_assert_eq(state.project_detail.id, project.id);
 
-    close_test_app(&app, dir, &err);
+    close_test_app(&state, &app, dir, &err);
 }
