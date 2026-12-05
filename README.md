@@ -166,11 +166,14 @@ message.
 
 ### Database location
 
-The database path is resolved in this order (implemented in `src/db/path.h`):
+See **Settings → Database information** (or `:settings database`) for the
+open file's path and schema version. The database path is resolved in this order:
 
-1. An explicitly configured path takes precedence.
-2. `$XDG_DATA_HOME/apl1/apl1.sqlite3` when `XDG_DATA_HOME` is set and absolute.
-3. `$HOME/.local/share/apl1/apl1.sqlite3` when `HOME` is set and absolute.
+1. `--database <path>` takes precedence. A relative path uses the launch
+   directory; its parent directory must already exist.
+2. `$XDG_DATA_HOME/apl1/apl1.sqlite3` when `XDG_DATA_HOME` is absolute.
+3. On Windows, `%LOCALAPPDATA%/apl1/apl1.sqlite3` when `LOCALAPPDATA` is absolute.
+4. `$HOME/.local/share/apl1/apl1.sqlite3` when `HOME` is absolute.
 
 Missing parent directories of an environment-derived default are created on
 first run. When no usable location is configured, the application fails with a
@@ -179,6 +182,28 @@ clear error instead of creating a database in the current working directory.
 The database is created during application startup, after the terminal has
 been verified usable (work item 1.10): a launch without an interactive
 terminal never creates a database file.
+
+### Manual backup and restore
+
+1. Note the open database path and quit all apl1 instances and other programs
+   using that database. SQLite uses write-ahead logging. After a clean close,
+   check that no files with the same database name plus `-wal` or `-shm`
+   remain. If they do, leave them in place: committed changes can still be in
+   the WAL. Close any remaining users of the database; after an interrupted
+   session, reopen the original in apl1 and quit cleanly before checking again.
+   If the files still remain or the database cannot open, do not copy the main
+   file alone as a backup.
+2. With the database closed and no sidecars present, copy the database file
+   to a separate location under a dated name. Retain the original and the
+   backup.
+3. To restore, copy the backup into a **new file** in an existing writable
+   directory. Launch `apl1 --database "/path/to/restored.sqlite3"` and check
+   the expected teams, records, and history. Continue using that path once
+   verified. Opening the copy may apply migrations, so keep the backup itself
+   unopened and unchanged.
+
+Backup and restore are manual file operations. Take a backup before opening
+an existing database with a newer version of apl1.
 
 ## Design boundaries
 

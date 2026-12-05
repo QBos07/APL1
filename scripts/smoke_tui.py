@@ -31,6 +31,7 @@ import sys
 import tempfile
 import time
 import uuid
+from contextlib import closing
 from pathlib import Path
 
 DEFAULT_TIMEOUT = 20.0
@@ -458,7 +459,7 @@ class Smoke:
         self.send_keys("Return")
 
     def database_query(self, sql: str):
-        with sqlite3.connect(self.database_path) as connection:
+        with closing(sqlite3.connect(self.database_path)) as connection:
             return connection.execute(sql).fetchone()
 
     def wait_for_database(self, description: str, predicate) -> None:
@@ -561,7 +562,7 @@ class Smoke:
         if not self.database_path.is_file():
             self.fail(f"expected database was not created: {self.database_path}")
         try:
-            with sqlite3.connect(self.database_path) as connection:
+            with closing(sqlite3.connect(self.database_path)) as connection:
                 version = connection.execute(
                     "SELECT COALESCE(MAX(version), 0) FROM apl_schema_migrations"
                 ).fetchone()[0]
@@ -570,7 +571,7 @@ class Smoke:
         if version != 27:
             self.fail(f"database schema version is {version}, expected 27")
 
-        with sqlite3.connect(self.database_path) as connection:
+        with closing(sqlite3.connect(self.database_path)) as connection:
             teams = connection.execute(
                 "SELECT name, archived FROM teams ORDER BY id"
             ).fetchall()
@@ -583,7 +584,7 @@ class Smoke:
         if active != ("Ferrari",):
             self.fail(f"active team after smoke run is {active!r}, expected Ferrari")
 
-        with sqlite3.connect(self.database_path) as connection:
+        with closing(sqlite3.connect(self.database_path)) as connection:
             drivers = connection.execute("SELECT name, short_name FROM drivers").fetchall()
             seasons = connection.execute("SELECT label, start_date, end_date FROM seasons").fetchall()
             cars = connection.execute("SELECT label, chassis FROM cars").fetchall()
@@ -885,6 +886,39 @@ class Smoke:
         self.check_exit_status()
         self.check_window_cleanup()
         self.log("outcome correction history and scoped totals survived restart; missing laps stayed missing")
+
+    def check_manual_restore(self) -> None:
+        original = self.database_path
+        for suffix in ("-wal", "-shm"):
+            if original.with_name(original.name + suffix).exists():
+                self.fail(f"{suffix} still exists after the last application instance closed")
+        backup = self.temp_dir / "backup.sqlite3"
+        restored = self.temp_dir / "restored.sqlite3"
+        shutil.copyfile(original, backup)
+        shutil.copyfile(backup, restored)
+        self.database_path = restored
+        try:
+            self.start_xterm(geometry="120x26")
+            self.wait_for_content("restored active team", ("Team: Ferrari",))
+            self.run_command("settings database")
+            self.wait_for_content("restored file is open", ("Database information", str(restored)))
+            self.send_keys("Escape")
+            self.run_command("view money")
+            self.wait_for_content("restored financial records", ("Money: Ferrari", "Balance: EUR 725.00", "Spare front wing"))
+            self.run_command("view history")
+            self.wait_for_content("restored audit", ("History: active team", "lifecycle_cost_linked"))
+            if self.database_query("PRAGMA integrity_check") != ("ok",):
+                self.fail("restored database did not pass SQLite's integrity check")
+            if self.database_query("PRAGMA foreign_key_check") is not None:
+                self.fail("restored database has a broken foreign-key reference")
+            self.quit()
+            self.check_exit_status()
+            self.check_window_cleanup()
+        finally:
+            self.database_path = original
+        if backup.read_bytes() != original.read_bytes():
+            self.fail("opening the restored copy changed the source or backup")
+        self.log("manual cold-file backup and restore passed with the original and backup intact")
 
     def run_checks(self) -> None:
         self.start_display()
@@ -1640,6 +1674,7 @@ class Smoke:
         self.check_team_isolation()
         self.check_replacement_workflow()
         self.check_outcome_workflow()
+        self.check_manual_restore()
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
