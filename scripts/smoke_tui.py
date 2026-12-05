@@ -1428,6 +1428,7 @@ class Smoke:
                 "Development: 1 project",
                 "Parts: 1 unit",
                 "Events & Outcomes: 2026-02-15 Race weekend",
+                "Recent activity",
             ),
         )
         self.send_keys("Home", "Down", "Down", "Return")
@@ -1630,10 +1631,15 @@ class Smoke:
         self.wait_for_content(
             "compact overview", ("Active team: Ferrari", "Money: EUR 800.00", "Enter open")
         )
-        self.send_keys("End")
+        self.run_command("select 6")
         self.wait_for_content("compact overview scroll and truncation", ("Events: 2026-02-15", "\u2026"))
         self.click_cell(7, 22)
         self.wait_for_content("compact mouse summary link", ("Events | Team:", "Search: all"))
+        self.run_command("overview active")
+        self.run_command("select 7")
+        self.wait_for_content("compact recent activity", ("Recent activity",))
+        self.send_keys("Return")
+        self.wait_for_content("compact activity opens History", ("History: active team",))
 
         self.run_command("overview all")
         self.wait_for_content("compact team comparison", ("Team comparison", "Balance: EUR 800.00"))

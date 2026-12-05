@@ -213,16 +213,17 @@ apl_status apl_activity_repository_list(const apl_db_connection *const connectio
     const apl_activity_filter *const active_filter = (filter != nullptr) ? filter : &empty_filter;
 
     sqlite3_stmt *statement = nullptr;
-    apl_status status =
-        prepare(handle,
-                "SELECT " EVENT_COLUMNS " FROM activity_events "
-                "WHERE (?1 = 0 OR team_id = ?1 OR (?6 = 1 AND team_id IS NULL)) "
-                "AND (?2 = '' OR action = ?2) "
-                "AND (?3 = '' OR entity_type = ?3) "
-                "AND " APL_DB_SQL_OPTIONAL_RANGE("substr(occurred_at, 1, 10)", "?4",
-                                                 "?5") " "
-                                                       "ORDER BY occurred_at DESC, id DESC;",
-                &statement, error);
+    apl_status status = prepare(
+        handle,
+        "SELECT " EVENT_COLUMNS " FROM activity_events "
+        "WHERE (?1 = 0 OR team_id = ?1 OR (?6 = 1 AND team_id IS NULL)) "
+        "AND (?2 = '' OR action = ?2) "
+        "AND (?3 = '' OR entity_type = ?3) "
+        "AND " APL_DB_SQL_OPTIONAL_RANGE("substr(occurred_at, 1, 10)", "?4",
+                                         "?5") " "
+                                               "AND (?7 = 0 OR action <> 'team_selected') "
+                                               "ORDER BY occurred_at DESC, id DESC LIMIT ?8;",
+        &statement, error);
     if (status != APL_OK) {
         return status;
     }
@@ -243,6 +244,13 @@ apl_status apl_activity_repository_list(const apl_db_connection *const connectio
     }
     if (bind_status == SQLITE_OK) {
         bind_status = sqlite3_bind_int(statement, 6, active_filter->include_teamless ? 1 : 0);
+    }
+    if (bind_status == SQLITE_OK) {
+        bind_status = sqlite3_bind_int(statement, 7, active_filter->exclude_team_selection);
+    }
+    if (bind_status == SQLITE_OK) {
+        bind_status =
+            sqlite3_bind_int(statement, 8, active_filter->limit > 0 ? active_filter->limit : -1);
     }
     if (bind_status != SQLITE_OK) {
         apl_error_set(error, APL_ERR_DB_QUERY, "cannot bind activity filters: %s",

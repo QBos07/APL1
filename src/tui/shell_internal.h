@@ -225,6 +225,9 @@ typedef struct shell_state {
     int64_t last_mouse_ms;
     apl_tui_list list;
     char overview_values[OVERVIEW_ROW_COUNT][192];
+    apl_activity_event overview_activity[3];
+    size_t overview_activity_count;
+    bool overview_activity_unavailable;
     overview_team_summary *overview_teams;
     bool overview_teams_unavailable;
     apl_tui_list section_lists[APL_TUI_SECTION_COUNT];

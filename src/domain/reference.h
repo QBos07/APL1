@@ -121,6 +121,8 @@ typedef struct apl_activity_filter {
     char entity_type[APL_ACTIVITY_ENTITY_MAX];
     char from_date[APL_REFERENCE_DATE_MAX];
     char to_date[APL_REFERENCE_DATE_MAX];
+    bool exclude_team_selection;
+    int limit; /* Positive for a bounded recent list; zero or negative for all matches. */
 } apl_activity_filter;
 
 /** Normalize a required membership start date. */

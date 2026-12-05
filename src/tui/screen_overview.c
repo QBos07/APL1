@@ -4,7 +4,7 @@
 
 static constexpr unsigned FIRST_OVERVIEW_ROW = 2;
 static constexpr unsigned TEAM_SUMMARY_HEIGHT = 3;
-static constexpr size_t OVERVIEW_LINE_SIZE = 256;
+static constexpr size_t OVERVIEW_LINE_SIZE = APL_ACTIVITY_SUMMARY_MAX + 32;
 static const char OVERVIEW_EMPTY[] = "No records";
 static const char OVERVIEW_UNAVAILABLE[] = "Unavailable";
 
@@ -133,6 +133,22 @@ void load_active_overview(shell_state *const state)
     apl_part_unit_service_free_list(units);
 
     load_event_overview(state->app, team_id, state->overview_values[OVERVIEW_EVENTS], size);
+
+    const apl_activity_filter filter = {
+        .team_id = team_id,
+        .exclude_team_selection = true,
+        .limit = (int)APL_COUNT_OF(state->overview_activity),
+    };
+    apl_activity_event *recent = nullptr;
+    count = 0;
+    status = apl_activity_service_list(state->app, &filter, &recent, &count, nullptr);
+    state->overview_activity_unavailable = status != APL_OK;
+    state->overview_activity_count = count;
+    if (count > 0) {
+        memcpy(state->overview_activity, recent, count * sizeof(*recent));
+    }
+    apl_activity_service_free_events(recent);
+    apl_tui_list_set_count(&state->list, OVERVIEW_ROW_COUNT + 1 + count);
 }
 
 static const char *const OVERVIEW_LABELS[OVERVIEW_ROW_COUNT] = {
@@ -297,11 +313,26 @@ void draw_overview(shell_state *const state)
         if (state->screen == SHELL_SCREEN_OVERVIEW_ALL) {
             draw_team_summary(state, body, index,
                               (int)(FIRST_OVERVIEW_ROW + row * TEAM_SUMMARY_HEIGHT), width, marker);
-        } else {
+        } else if (index < OVERVIEW_ROW_COUNT) {
             char line[OVERVIEW_LINE_SIZE];
             const char *const label = overview_label(index, width);
             (void)snprintf(line, sizeof(line), "%c %s: %s", marker, label,
                            state->overview_values[index]);
+            draw_overview_line(body, (int)(FIRST_OVERVIEW_ROW + row), width, line);
+        } else {
+            char line[OVERVIEW_LINE_SIZE];
+            if (index == OVERVIEW_ROW_COUNT) {
+                const char *const label =
+                    state->overview_activity_unavailable  ? "Activity unavailable"
+                    : state->overview_activity_count == 0 ? "No recent activity"
+                                                          : "Recent activity";
+                (void)snprintf(line, sizeof(line), "%c %s", marker, label);
+            } else {
+                const apl_activity_event *const event =
+                    &state->overview_activity[index - OVERVIEW_ROW_COUNT - 1];
+                (void)snprintf(line, sizeof(line), "%c %.16s %s", marker, event->occurred_at,
+                               event->summary);
+            }
             draw_overview_line(body, (int)(FIRST_OVERVIEW_ROW + row), width, line);
         }
     }
@@ -319,6 +350,11 @@ void handle_overview_input(shell_state *const state, const uint32_t id)
         if (!apl_tui_dialog_active(&state->dialog)) {
             open_team_detail(state, team);
         }
+        return;
+    }
+    if (state->list.selected >= OVERVIEW_ROW_COUNT) {
+        state->history_all_teams = false;
+        set_section(state, APL_TUI_SECTION_HISTORY);
         return;
     }
     switch ((overview_row)state->list.selected) {

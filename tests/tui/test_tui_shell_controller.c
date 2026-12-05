@@ -215,6 +215,11 @@ Test(shell_controller, overview_scopes_records_and_routes_every_summary_at_minim
     cr_assert_str_eq(state.overview_values[OVERVIEW_DEVELOPMENT], "1 project");
     cr_assert_str_eq(state.overview_values[OVERVIEW_PARTS], "1 unit");
     cr_assert_str_eq(state.overview_values[OVERVIEW_EVENTS], "9999-01-01 Alpha Next");
+    cr_assert_eq(state.overview_activity_count, 3);
+    for (size_t index = 0; index < state.overview_activity_count; ++index) {
+        cr_assert_eq(state.overview_activity[index].team_id, alpha.id);
+        cr_assert_neq(state.overview_activity[index].occurred_at[0], '\0');
+    }
     perform_set_active(&state, alpha.id, &error);
     cr_assert_eq(state.selected_season_id, season.id);
 
@@ -225,6 +230,7 @@ Test(shell_controller, overview_scopes_records_and_routes_every_summary_at_minim
         [OVERVIEW_DEVELOPMENT] = SHELL_SCREEN_PROJECT_LIST,
         [OVERVIEW_PARTS] = SHELL_SCREEN_PARTS_FITMENT,
         [OVERVIEW_EVENTS] = SHELL_SCREEN_EVENT_LIST,
+        [OVERVIEW_ROW_COUNT] = SHELL_SCREEN_HISTORY_LIST,
     };
     for (size_t index = 0; index < APL_COUNT_OF(destinations); ++index) {
         execute_shell_command(&state, "overview active");
@@ -248,12 +254,16 @@ Test(shell_controller, overview_scopes_records_and_routes_every_summary_at_minim
         cr_assert_str_eq(state.overview_values[index], "No records");
     }
     cr_assert_str_eq(state.overview_values[OVERVIEW_EVENTS], "2000-02-01 Beta Recent");
+    cr_assert_gt(state.overview_activity_count, 0);
+    cr_assert_eq(state.overview_activity[0].team_id, beta.id);
 
     app.db = (apl_db_connection){};
     execute_shell_command(&state, "overview active");
     for (size_t index = 0; index < OVERVIEW_ROW_COUNT; ++index) {
         cr_assert_str_eq(state.overview_values[index], "Unavailable");
     }
+    cr_assert(state.overview_activity_unavailable);
+    cr_assert_eq(state.overview_activity_count, 0);
 
     free_reference_lists(&state);
     free(state.overview_teams);
