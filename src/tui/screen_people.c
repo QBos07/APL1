@@ -332,8 +332,9 @@ void draw_people_list(shell_state *const state)
         return;
     }
     if (!state->people_all_teams && active_team_id(state) == 0) {
-        apl_tui_frame_draw_line(
-            body, 0, "No active team. Select one, or press A for an explicit all-teams view.");
+        apl_tui_frame_draw_line(body, 0, "No active team.");
+        apl_tui_frame_draw_line(body, 1, "Use Teams to create or select a team.");
+        apl_tui_frame_draw_line(body, 2, "Press A to view people across all teams.");
         return;
     }
     if (state->driver_count == 0) {
@@ -341,12 +342,13 @@ void draw_people_list(shell_state *const state)
             apl_tui_frame_draw_line(body, 0, "No people match the search. Press C to clear it.");
             return;
         }
-        const char *const scope = state->people_all_teams ? "all teams" : "this team";
-        char line[160];
-        (void)snprintf(line, sizeof(line),
-                       "No drivers for %s. Press n to create a driver profile%s.", scope,
-                       state->people_all_teams ? "" : ", then m to add a membership");
-        apl_tui_frame_draw_line(body, 0, line);
+        apl_tui_frame_draw_line(body, 0,
+                                state->people_all_teams ? "No drivers across all teams."
+                                                        : "No drivers for this team.");
+        apl_tui_frame_draw_line(body, 1, "Press n to create a driver profile.");
+        if (!state->people_all_teams) {
+            apl_tui_frame_draw_line(body, 2, "In the profile, press m to add a membership.");
+        }
         return;
     }
     const unsigned rows = apl_tui_frame_layout(&state->frame)->body.rows;

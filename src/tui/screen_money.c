@@ -650,25 +650,27 @@ void draw_money_list(shell_state *const state)
         return;
     }
     if (active_team_id(state) == 0) {
-        apl_tui_frame_draw_line(
-            body, 0,
-            "No active team. Select one, or press A in People for an explicit all-teams "
-            "view.");
+        apl_tui_frame_draw_line(body, 0, "No active team.");
+        apl_tui_frame_draw_line(body, 1, "Use Teams to create or select a team.");
         return;
     }
-    char balance_text[64] = "";
+    char balance_text[64] = "not available";
     apl_error error;
     apl_error_init(&error);
     apl_ledger_totals totals = {};
     if (apl_ledger_service_totals(state->app, active_team_id(state), "", "", "", &totals, &error) ==
         APL_OK) {
-        (void)apl_money_format(&totals.balance, balance_text, sizeof(balance_text));
+        if (totals.entry_count == 0) {
+            (void)snprintf(balance_text, sizeof(balance_text), "not recorded");
+        } else {
+            (void)apl_money_format(&totals.balance, balance_text, sizeof(balance_text));
+        }
     }
     char header[256];
     (void)snprintf(
         header, sizeof(header), "Money: %s   Currency: %s   Balance: %s", state->active_team.name,
         state->active_team.currency[0] != '\0' ? state->active_team.currency : "(not chosen)",
-        balance_text[0] != '\0' ? balance_text : "not available");
+        balance_text);
     apl_tui_frame_draw_line(body, 0, header);
 
     char filters[320];
@@ -691,8 +693,10 @@ void draw_money_list(shell_state *const state)
         return;
     }
     if (state->entry_count == 0) {
-        apl_tui_frame_draw_line(
-            body, 3, "No ledger entries match. i income, x expense, o opening balance, b budgets.");
+        apl_tui_frame_draw_line(body, 3,
+                                totals.entry_count > 0
+                                    ? "No ledger entries match. Press C to clear filters."
+                                    : "No ledger entries. Press o for opening balance.");
         return;
     }
 

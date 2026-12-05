@@ -354,7 +354,8 @@ void draw_parts_fitment(shell_state *const state)
         return;
     }
     if (active_team_id(state) == 0) {
-        apl_tui_frame_draw_line(body, 0, "No active team. Select a team before browsing parts.");
+        apl_tui_frame_draw_line(body, 0, "No active team.");
+        apl_tui_frame_draw_line(body, 1, "Use Teams to create or select a team.");
         return;
     }
     char header[128];
@@ -378,10 +379,13 @@ void draw_parts_fitment(shell_state *const state)
             state->parts_position_filter[0] != '\0' || state->parts_from_date[0] != '\0' ||
             state->parts_to_date[0] != '\0' || state->parts_search[0] != '\0' ||
             state->parts_type_filter[0] != '\0';
-        apl_tui_frame_draw_line(
-            body, 4,
-            filters_set ? "No recorded fitment slots match these filters."
-                        : "No lifecycle fitment history; positions are unknown, not empty.");
+        apl_tui_frame_draw_line(body, 4,
+                                filters_set
+                                    ? "No recorded fitment slots match these filters."
+                                    : "No lifecycle fitment history; positions are unknown.");
+        apl_tui_frame_draw_line(body, 5,
+                                filters_set ? "Press C to clear filters."
+                                            : "Press y for part types, u for units.");
         return;
     }
     const apl_tui_layout *const layout = apl_tui_frame_layout(&state->frame);

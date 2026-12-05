@@ -612,7 +612,8 @@ void draw_events_screen(shell_state *const state)
     const unsigned rows = layout->body.rows;
     char line[1024];
     if (active_team_id(state) == 0) {
-        apl_tui_frame_draw_line(body, 0, "No active team. Select a team to review events.");
+        apl_tui_frame_draw_line(body, 0, "No active team.");
+        apl_tui_frame_draw_line(body, 1, "Use Teams to create or select a team.");
         return;
     }
     if (state->screen == SHELL_SCREEN_OUTCOME_REVIEW) {

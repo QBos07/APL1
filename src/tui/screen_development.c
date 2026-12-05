@@ -208,7 +208,8 @@ void draw_project_list(shell_state *const state)
     }
     const unsigned rows = apl_tui_frame_layout(&state->frame)->body.rows;
     if (active_team_id(state) == 0) {
-        apl_tui_frame_draw_line(body, 0, "No active team. Select a team before browsing projects.");
+        apl_tui_frame_draw_line(body, 0, "No active team.");
+        apl_tui_frame_draw_line(body, 1, "Use Teams to create or select a team.");
         return;
     }
     char header[128];

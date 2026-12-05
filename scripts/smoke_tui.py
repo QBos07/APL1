@@ -732,8 +732,15 @@ class Smoke:
         self.click_cell(3, 3)
         self.wait_for_content(
             "mouse tab switch",
-            ("No active team. Select one, or press A for an explicit all-teams view.",),
+            ("No active team.", "Use Teams to create or select a team.", "Press A"),
         )
+        for view in ("events", "money", "development", "parts"):
+            self.run_command(f"view {view}")
+            self.wait_for_content(
+                f"first-run {view}", ("No active team.", "Use Teams to create or select a team.")
+            )
+        self.run_command("view history")
+        self.wait_for_content("first-run history", ("Choose an active team to view its history",))
         self.click_cell(2, 3)
         self.wait_for_content("tab return to Teams", ("No teams have been added yet.",))
         self.send_keys("Escape")
@@ -774,6 +781,15 @@ class Smoke:
         self.send_keys("Escape")
         self.send_keys("Escape")
         self.log("database information dialog rendered its first line once")
+
+        for table in (
+            "teams", "drivers", "team_driver_memberships", "seasons", "cars", "ledger_entries",
+            "budget_plans", "projects", "part_types", "part_units", "lifecycle_events", "events",
+            "event_sessions", "driver_outcomes", "activity_events",
+        ):
+            if self.database_query(f"SELECT COUNT(*) FROM {table};") != (0,):
+                self.fail(f"browsing first-run views populated {table}")
+        self.log("all first-run tabs offered guidance without creating records")
 
         self.send_keys("n")
         self.type_text("Ferrari")
@@ -983,6 +999,10 @@ class Smoke:
         self.type_text("EUR")
         self.send_keys("Return")
         self.wait_for_content("currency set", ("Currency: EUR",))
+        self.wait_for_content(
+            "currency set without a recorded balance",
+            ("Balance: not recorded", "No ledger entries. Press o"),
+        )
 
         self.send_keys("o")
         self.wait_for_content("opening form", ("Record opening balance", "Amount"))
@@ -1107,7 +1127,7 @@ class Smoke:
         self.type_text(":")
         self.type_text("view parts")
         self.send_keys("Return")
-        self.wait_for_content("parts fitment view", ("Recorded fitment slots",))
+        self.wait_for_content("parts fitment view", ("Recorded fitment slots", "Press y for part types"))
         self.click_cell(4, 40)
         self.send_keys("y")
         self.wait_for_content("part type register", ("Part types:", "No part types yet"))
