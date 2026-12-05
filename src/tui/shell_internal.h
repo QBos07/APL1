@@ -248,6 +248,7 @@ typedef struct shell_state {
     unsigned history_entity_filter;
     char history_from_date[APL_REFERENCE_DATE_MAX];
     char history_to_date[APL_REFERENCE_DATE_MAX];
+    char history_search[APL_TUI_COMMAND_WORD_MAX];
     shell_dialog_context dialog_context;
     int driver_choice_mode;
     unsigned driver_choice_count;

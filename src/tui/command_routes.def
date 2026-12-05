@@ -114,6 +114,7 @@ WINDOW(HISTORY_ENTITY, "history entity", "", "Cycle the history entity filter.",
 WINDOW(HISTORY_ACTION, "history action", "", "Cycle the history action filter.", HISTORY_LIST, CURRENT, handle_history_input, 'g', 0)
 WINDOW(HISTORY_PERIOD, "history period", "", "Cycle the history date presets.", HISTORY_LIST, CURRENT, handle_history_input, 'd', 0)
 WINDOW(HISTORY_DATES, "history dates", "", "Filter history over an inclusive date range.", HISTORY_LIST, CURRENT, handle_history_input, 'D', 0, "from", "to")
+WINDOW(HISTORY_SEARCH, "history search", "", "Search visible activity summaries; use --text= to clear.", HISTORY_LIST, CURRENT, handle_history_input, '/', 0, "text")
 WINDOW(HISTORY_CLEAR, "history clear", "", "Clear history filters and restore active-team scope.", HISTORY_LIST, CURRENT, handle_history_input, 'C', 0)
 WINDOW(HISTORY_SHOW, "history show", " [id]", "Show activity detail for the selected entry.", HISTORY_LIST, HISTORY_LIST, handle_history_input, NCKEY_ENTER, 1)
 WINDOW(HISTORY_OPEN, "history open", " [id]", "Open the record affected by the selected activity.", HISTORY_LIST, HISTORY_LIST, handle_history_input, 'o', 1)

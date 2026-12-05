@@ -103,7 +103,7 @@ apl_status load_history(shell_state *const state, apl_error *const error)
         state->events != nullptr && state->list.selected < state->event_count
             ? state->events[state->list.selected].id
             : 0;
-    apl_activity_filter filter = {};
+    apl_activity_filter filter = {.exclude_team_selection = true};
     if (!state->history_all_teams) {
         filter.team_id = active_team_id(state);
     }
@@ -111,6 +111,7 @@ apl_status load_history(shell_state *const state, apl_error *const error)
                    history_entity_filter_name(state->history_entity_filter));
     (void)snprintf(filter.action, sizeof(filter.action), "%s",
                    history_action_filter_name(state->history_action_filter));
+    (void)snprintf(filter.search, sizeof(filter.search), "%s", state->history_search);
     if (state->history_from_date[0] != '\0' || state->history_to_date[0] != '\0') {
         (void)snprintf(filter.from_date, sizeof(filter.from_date), "%s", state->history_from_date);
         (void)snprintf(filter.to_date, sizeof(filter.to_date), "%s", state->history_to_date);
@@ -130,21 +131,13 @@ apl_status load_history(shell_state *const state, apl_error *const error)
     if (status != APL_OK) {
         return status;
     }
-    /* Older development databases may contain team_selected rows written by a
-     * previous build. Switching the active team is intentionally not team
-     * activity, so keep those rows out of the visible history. */
-    size_t kept = 0;
-    for (size_t index = 0; index < count; ++index) {
-        if (strcmp(events[index].action, "team_selected") != 0) {
-            events[kept++] = events[index];
-        }
-    }
-    count = kept;
     bool scope_has_activity = count > 0;
     if (count == 0 &&
-        (filter.entity_type[0] || filter.action[0] || filter.from_date[0] || filter.to_date[0]) &&
+        (filter.entity_type[0] || filter.action[0] || filter.from_date[0] || filter.to_date[0] ||
+         filter.search[0]) &&
         (state->history_all_teams || filter.team_id > 0)) {
-        apl_activity_filter scope = {.team_id = filter.team_id};
+        const apl_activity_filter scope = {
+            .team_id = filter.team_id, .exclude_team_selection = true, .limit = 1};
         apl_activity_event *unfiltered = nullptr;
         size_t unfiltered_count = 0;
         status =
@@ -153,12 +146,7 @@ apl_status load_history(shell_state *const state, apl_error *const error)
             apl_activity_service_free_events(events);
             return status;
         }
-        for (size_t index = 0; index < unfiltered_count; ++index) {
-            if (strcmp(unfiltered[index].action, "team_selected") != 0) {
-                scope_has_activity = true;
-                break;
-            }
-        }
+        scope_has_activity = unfiltered_count > 0;
         apl_activity_service_free_events(unfiltered);
     }
 
@@ -430,7 +418,8 @@ void draw_history_list(shell_state *const state)
     const unsigned cols = apl_tui_frame_layout(&state->frame)->body.cols;
     const char *const scope = state->history_all_teams ? "all teams" : "active team";
     char header[256];
-    (void)snprintf(header, sizeof(header), "History: %s (%zu events)", scope, state->event_count);
+    (void)snprintf(header, sizeof(header), "History: %s (%zu event%s)", scope, state->event_count,
+                   state->event_count == 1 ? "" : "s");
     apl_tui_frame_draw_line(body, 0, header);
 
     unsigned starts[5] = {};
@@ -440,6 +429,10 @@ void draw_history_list(shell_state *const state)
     apl_tui_theme_apply(&state->theme, body, APL_TUI_ROLE_BODY);
     apl_tui_frame_draw_line(body, 1, filters);
     apl_tui_theme_reset(body);
+    char search_line[APL_TUI_COMMAND_WORD_MAX + 32];
+    (void)snprintf(search_line, sizeof(search_line), "/ Search: %s",
+                   state->history_search[0] ? state->history_search : "(none)");
+    apl_tui_frame_draw_line(body, 2, search_line);
 
     const unsigned rows = apl_tui_frame_layout(&state->frame)->body.rows;
     if (state->event_count == 0) {
@@ -448,7 +441,8 @@ void draw_history_list(shell_state *const state)
     }
     constexpr size_t ACTION_WIDTH = 22;
     constexpr size_t PREFIX_WIDTH = 1 + 1 + 16 + 2 + ACTION_WIDTH + 1;
-    const size_t summary_width = (cols > PREFIX_WIDTH) ? cols - PREFIX_WIDTH : 0;
+    const bool compact = cols <= PREFIX_WIDTH;
+    const size_t summary_width = compact ? cols - 2 : cols - PREFIX_WIDTH;
     const size_t visible = apl_tui_list_visible_count(&state->list);
     for (size_t offset = 0; offset < visible && offset + 3 < rows - 1; ++offset) {
         const size_t index = state->list.offset + offset;
@@ -463,10 +457,15 @@ void draw_history_list(shell_state *const state)
         char context[APL_ACTIVITY_SUMMARY_MAX + 131];
         (void)snprintf(context, sizeof(context), "%s: %s", identity, event->summary);
         char summary[sizeof(context)];
-        fit_text_with_ellipsis(summary, sizeof(summary), context, summary_width);
+        fit_text_with_ellipsis(summary, sizeof(summary), compact ? event->summary : context,
+                               summary_width);
         char line[sizeof(summary) + 64];
-        (void)snprintf(line, sizeof(line), "%c %s  %-*s %s", focused ? '>' : ' ', stamp,
-                       (int)ACTION_WIDTH, action, summary);
+        if (compact) {
+            (void)snprintf(line, sizeof(line), "%c %s", focused ? '>' : ' ', summary);
+        } else {
+            (void)snprintf(line, sizeof(line), "%c %s  %-*s %s", focused ? '>' : ' ', stamp,
+                           (int)ACTION_WIDTH, action, summary);
+        }
         apl_tui_theme_apply(&state->theme, body,
                             focused ? APL_TUI_ROLE_SELECTION : APL_TUI_ROLE_BODY);
         apl_tui_frame_draw_line(body, (int)(offset + 3), line);
@@ -725,6 +724,13 @@ void handle_history_input(shell_state *const state, const uint32_t id)
     case NCKEY_ESC:
         set_section(state, APL_TUI_SECTION_TEAMS);
         return;
+    case '/':
+        apl_tui_dialog_open_form(&state->dialog, "Search History",
+                                 "Search visible activity summaries. Leave blank to clear.");
+        (void)apl_tui_dialog_add_field(&state->dialog, "Search", state->history_search, false);
+        state->dialog_context = SHELL_DIALOG_CONTEXT_SECTION_SEARCH;
+        apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
+        return;
     case 'a':
     case 'A':
         state->history_all_teams = !state->history_all_teams;
@@ -766,6 +772,7 @@ void handle_history_input(shell_state *const state, const uint32_t id)
         state->history_date_preset = 0;
         state->history_from_date[0] = '\0';
         state->history_to_date[0] = '\0';
+        state->history_search[0] = '\0';
         reload_history_with_status(state, "History filters cleared; scope is the active team.");
         return;
     case 'o':

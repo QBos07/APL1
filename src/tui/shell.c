@@ -507,7 +507,7 @@ static const char *context_key_hint(const shell_state *const state)
                    : "n new | Enter open | m membership | a archived | A all teams";
     }
     if (state->section == APL_TUI_SECTION_HISTORY) {
-        return "a scope | f entity | g action | d dates | c clear | Enter detail";
+        return "/ search | a scope | f entity | g action | d dates | c clear | Enter detail";
     }
     if (state->section == APL_TUI_SECTION_EVENTS) {
         if (state->screen == SHELL_SCREEN_OUTCOME_REVIEW)
@@ -1977,6 +1977,10 @@ static void handle_list_mouse(shell_state *const state, const ncinput *const inp
                     return;
                 }
             }
+            return;
+        }
+        if (row == 2) {
+            handle_history_input(state, '/');
             return;
         }
         if (row < 3) {

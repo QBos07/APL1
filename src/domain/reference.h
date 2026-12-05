@@ -123,6 +123,7 @@ typedef struct apl_activity_filter {
     char to_date[APL_REFERENCE_DATE_MAX];
     bool exclude_team_selection;
     int limit; /* Positive for a bounded recent list; zero or negative for all matches. */
+    char search[APL_ACTIVITY_SUMMARY_MAX]; /* Visible summary only, never raw snapshots. */
 } apl_activity_filter;
 
 /** Normalize a required membership start date. */

@@ -1193,6 +1193,17 @@ class Smoke:
             self.click_cell(4, 25)
         self.wait_for_content("history row mouse detail", ("Activity detail", "car_created"))
         self.send_keys("Escape")
+        self.click_cell(3, 26)
+        self.wait_for_content("History search opened by mouse", ("Search History",))
+        self.type_text("sf-26")
+        self.send_keys("Return")
+        self.wait_for_content(
+            "History search found the car", ("Search: sf-26", "(1 event)", "Created car 'SF-26'"),
+        )
+        self.run_command("history search --text=absent")
+        self.wait_for_content("History search no results", ("Search: absent", "No activity matches"))
+        self.run_command("history search --text=")
+        self.wait_for_content("History search cleared", ("Search: (none)", "membership_added"))
         self.log("history filters and first row responded to mouse")
         self.type_text(":")
         self.type_text('driver show "Charles Leclerc"')

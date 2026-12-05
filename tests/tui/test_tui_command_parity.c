@@ -449,7 +449,29 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     execute_shell_command(&state, "history clear");
     const size_t active_count = state.event_count;
     cr_assert_gt(active_count, 0);
+    handle_body_input(&state, '/');
+    enter_fields(&state, (const char *[]){"other TEAM"}, 1);
+    cr_assert_eq(state.event_count, 0);
+    cr_assert(state.history_scope_has_activity);
     execute_shell_command(&state, "history scope");
+    cr_assert_eq(state.event_count, 2);
+    execute_shell_command(&state, "select 2");
+    const int64_t selected_history_id = state.events[state.list.selected].id;
+    execute_shell_command(&state, "history open");
+    cr_assert_eq(state.screen, SHELL_SCREEN_TEAM_DETAIL);
+    handle_body_input(&state, NCKEY_ESC);
+    cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
+    cr_assert_eq(state.events[state.list.selected].id, selected_history_id);
+    cr_assert_str_eq(state.history_search, "other TEAM");
+
+    execute_shell_command(&state, "history dates --from 2999-01-01");
+    cr_assert_eq(state.event_count, 0);
+    cr_assert_str_eq(state.history_search, "other TEAM");
+    execute_shell_command(&state, "history dates --from=");
+    cr_assert_eq(state.event_count, 2);
+    execute_shell_command(&state, "history search --text 'Other garage'");
+    cr_assert_eq(state.event_count, 0); /* A redacted notes snapshot. */
+    execute_shell_command(&state, "history search --text=");
     cr_assert_gt(state.event_count, active_count);
     execute_shell_command(&state, "history show");
     cr_assert_str_eq(state.dialog.title, "Activity detail");

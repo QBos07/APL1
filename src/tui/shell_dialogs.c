@@ -311,6 +311,20 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
             return;
         }
         const apl_tui_dialog_field *const field = apl_tui_dialog_field_at(&state->dialog, 0);
+        if (state->screen == SHELL_SCREEN_HISTORY_LIST) {
+            char previous[sizeof(state->history_search)];
+            memcpy(previous, state->history_search, sizeof(previous));
+            (void)snprintf(state->history_search, sizeof(state->history_search), "%s",
+                           field->value);
+            if (load_history(state, &error) != APL_OK) {
+                memcpy(state->history_search, previous, sizeof(previous));
+                apl_tui_dialog_set_field_error(&state->dialog, 0, apl_error_message(&error));
+                return;
+            }
+            close_shell_dialog(state);
+            set_status(state, "History search applied.");
+            return;
+        }
         const bool people = state->screen == SHELL_SCREEN_PEOPLE_LIST;
         char *const search = people ? state->people_search : state->team_search;
         (void)snprintf(search, APL_TUI_COMMAND_WORD_MAX, "%s", field->value);

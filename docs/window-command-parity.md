@@ -62,6 +62,7 @@ goes directly to the normal money review. It still waits for confirmation.
 | 8.11 | Stage rows, review/edit, save or cancel a batch | `outcome batch`, `outcome enter [driver-ID]`, `outcome review`, `outcome revise`, `outcome save`, `outcome cancel` | Current session, staged rows only; save entire batch atomically. |
 | 8.11 | Recorded-value summary and before/after correction display | `outcome summary`, `outcome toggle-values` | Summary uses the same filters and omits missing values. |
 | 8.12 | History list, team scope, record kind, action, dates and clear | `history list`, `history scope`, `history entity`, `history action`, `history period`, `history dates`, `history clear` | Active team by default; explicit all-team reads; read-only. |
+| 10.F3 | History text search (`/` or click the Search row) | `history search [--text value]` | Literal, ASCII-case-insensitive search of visible activity summaries. Leave the form blank or use `--text=` to clear only the search. |
 | 8.12 | History activity detail and affected record | `history show [ID]`, `history open [ID]` | Existing record-route registry; report unrouteable records; return to the same filtered history. |
 
 Pointer movement, focus changes, resizing, scrolling and cursor movement are

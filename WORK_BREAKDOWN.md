@@ -349,7 +349,7 @@ Goal: verify the integrated product against the requirements before expanding sc
 
 - [x] [10.F1 Scope driver membership history to the selected team](work-items/phase-10/10.F1-scope-driver-membership-history.md).
 - [x] [10.F2 Show recent activity on the active-team overview](work-items/phase-10/10.F2-add-overview-recent-activity.md).
-- [ ] [10.F3 Search the activity timeline](work-items/phase-10/10.F3-search-the-activity-timeline.md).
+- [x] [10.F3 Search the activity timeline](work-items/phase-10/10.F3-search-the-activity-timeline.md).
 
 Terminal usability follow-up: [10.F4 Keep full validation errors readable in narrow terminals](work-items/phase-10/10.F4-show-complete-validation-errors.md).
 
