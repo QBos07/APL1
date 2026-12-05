@@ -8,9 +8,22 @@ static apl_status exec_control(sqlite3 *const handle, const char *const sql, con
                                apl_error *const error)
 {
     char *sqlite_error = nullptr;
-    if (sqlite3_exec(handle, sql, nullptr, nullptr, &sqlite_error) != SQLITE_OK) {
-        apl_error_set(error, APL_ERR_DB_QUERY, "%s: %s", what,
-                      (sqlite_error != nullptr) ? sqlite_error : "unknown SQLite error");
+    const int result = sqlite3_exec(handle, sql, nullptr, nullptr, &sqlite_error);
+    if (result != SQLITE_OK) {
+        const char *hint = "";
+        switch (result) {
+        case SQLITE_BUSY:
+        case SQLITE_LOCKED:
+            hint = ". Close other programs using the database and retry";
+            break;
+        case SQLITE_READONLY:
+            hint = ". Check that the database and its directory are writable";
+            break;
+        default:
+            break;
+        }
+        apl_error_set(error, APL_ERR_DB_QUERY, "%s: %s%s", what,
+                      (sqlite_error != nullptr) ? sqlite_error : "unknown SQLite error", hint);
         sqlite3_free(sqlite_error);
         return APL_ERR_DB_QUERY;
     }

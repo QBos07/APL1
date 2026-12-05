@@ -13,7 +13,7 @@
       terminal.
 - [x] Configure database operational settings: a 5-second `busy_timeout`, WAL,
       and `synchronous = NORMAL`, with integration coverage.
-- [ ] Add a repeatable corruption/locked-database error-path test where
+- [x] Add a repeatable corruption/locked-database error-path test where
       practical.
 
 ## Acceptance checks
@@ -21,7 +21,8 @@
 - [x] `cmake --preset dev`, `release`, and `asan` configure/build/test.
 - [x] CI builds with Clang and with sanitizers.
 - [ ] Phase 10 workflows can be expressed with a small scenario builder.
-- [ ] Operational failures report actionable messages without partial writes.
+- [x] Operational failures report actionable messages without partial writes
+      ([10.6](../phase-10/10.6-database-error-handling.md)).
 
 ## Boundaries
 

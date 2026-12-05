@@ -160,7 +160,7 @@ static apl_status apply_migration(const apl_db_connection *const connection,
     }
 
     if (status != APL_OK) {
-        (void)exec_sql(handle, "ROLLBACK;", error);
+        (void)exec_sql(handle, "ROLLBACK;", nullptr);
         if (status == APL_ERR_DB_QUERY) {
             return APL_ERR_DB_MIGRATION;
         }
@@ -169,7 +169,7 @@ static apl_status apply_migration(const apl_db_connection *const connection,
 
     status = exec_sql(handle, "COMMIT;", error);
     if (status != APL_OK) {
-        (void)exec_sql(handle, "ROLLBACK;", error);
+        (void)exec_sql(handle, "ROLLBACK;", nullptr);
         char context[128];
         (void)snprintf(context, sizeof(context), "migration %d could not be committed",
                        migration->version);
@@ -233,8 +233,10 @@ apl_status apl_db_migrations_run_list(const apl_db_connection *const connection,
         status = apply_migration(connection, &migrations[index], error);
         if (status != APL_OK) {
             char context[128];
-            (void)snprintf(context, sizeof(context), "migration to version %d failed",
-                           migrations[index].version);
+            (void)snprintf(
+                context, sizeof(context),
+                "migration to version %d failed; keep the original and check your backup",
+                migrations[index].version);
             apl_error_prefix(error, status, context);
             return status;
         }

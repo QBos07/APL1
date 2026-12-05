@@ -54,10 +54,24 @@ static apl_status apply_operational_settings(sqlite3 *const handle, apl_error *c
     }
 
     char *sqlite_error = nullptr;
-    if (sqlite3_exec(handle, "PRAGMA journal_mode = WAL;", nullptr, nullptr, &sqlite_error) !=
-        SQLITE_OK) {
-        apl_error_set(error, APL_ERR_DB_OPEN, "cannot enable write-ahead logging: %s",
-                      (sqlite_error != nullptr) ? sqlite_error : "unknown error");
+    const int result =
+        sqlite3_exec(handle, "PRAGMA journal_mode = WAL;", nullptr, nullptr, &sqlite_error);
+    if (result != SQLITE_OK) {
+        const char *hint = ". Check database and directory permissions";
+        switch (result) {
+        case SQLITE_CORRUPT:
+        case SQLITE_NOTADB:
+            hint = ". Check the selected file or open a known-good backup";
+            break;
+        case SQLITE_BUSY:
+        case SQLITE_LOCKED:
+            hint = ". Close other programs using the database and retry";
+            break;
+        default:
+            break;
+        }
+        apl_error_set(error, APL_ERR_DB_OPEN, "cannot enable write-ahead logging: %s%s",
+                      (sqlite_error != nullptr) ? sqlite_error : "unknown error", hint);
         sqlite3_free(sqlite_error);
         return APL_ERR_DB_OPEN;
     }
@@ -96,8 +110,9 @@ apl_status apl_db_open(apl_db_connection *const connection, const char *const pa
         /* Capture the message before releasing the (possibly non-nullptr) handle. */
         const char *const sqlite_message =
             (handle != nullptr) ? sqlite3_errmsg(handle) : sqlite3_errstr(result);
-        apl_error_set(error, APL_ERR_DB_OPEN, "cannot open database '%s': %s", path,
-                      (sqlite_message != nullptr) ? sqlite_message : "unknown error");
+        apl_error_set(error, APL_ERR_DB_OPEN,
+                      "cannot open database: %s. Check the path and directory permissions: '%s'",
+                      (sqlite_message != nullptr) ? sqlite_message : "unknown error", path);
         sqlite3_close(handle);
         connection->handle = nullptr;
         return APL_ERR_DB_OPEN;

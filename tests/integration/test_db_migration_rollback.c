@@ -48,6 +48,9 @@ Test(db_migration_rollback, failing_migration_leaves_no_partial_schema_or_versio
     cr_assert_eq(apl_db_migrations_run_list(&connection, failing_list, 2, &err),
                  APL_ERR_DB_MIGRATION);
     cr_assert_not(apl_error_is_success(&err));
+    cr_assert_eq(apl_error_code(&err), APL_ERR_DB_MIGRATION);
+    cr_assert_not_null(strstr(apl_error_message(&err), "migration to version 2 failed"));
+    cr_assert_not_null(strstr(apl_error_message(&err), "check your backup"));
     cr_assert_neq(strstr(apl_error_message(&err), "apl_roll_missing"), nullptr);
 
     /* The earlier migration is still applied and recorded. */

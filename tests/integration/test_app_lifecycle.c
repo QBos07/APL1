@@ -3,6 +3,7 @@
 #include <sqlite3.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <criterion/criterion.h>
@@ -82,9 +83,41 @@ Test(app_lifecycle, explicit_path_without_parent_directory_fails_without_leak)
     cr_assert_eq(apl_app_start(&app, &config, &err), APL_ERR_DB_OPEN);
     cr_assert_not(apl_error_is_success(&err));
     cr_assert_null(apl_db_handle(&app.db)); /* nothing leaked */
+    cr_assert_not_null(strstr(apl_error_message(&err), "Check the path and directory permissions"));
+    cr_assert_neq(access(path, F_OK), 0);
 
     apl_app_stop(&app); /* safe after a failed start */
     cr_assert_eq(apl_test_remove_temp_dir(dir, &err), APL_OK);
+}
+
+Test(app_lifecycle, corrupt_file_is_reported_without_replacing_it)
+{
+    char dir[APL_TEST_DIR_MAX];
+    char path[APL_TEST_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    cr_assert_eq(make_temp_database(dir, sizeof(dir), path, sizeof(path)), APL_OK);
+
+    const char contents[] = "This is not a SQLite database.";
+    FILE *file = fopen(path, "wb");
+    cr_assert_not_null(file);
+    cr_assert_eq(fwrite(contents, 1, sizeof(contents), file), sizeof(contents));
+    cr_assert_eq(fclose(file), 0);
+
+    apl_app app = {};
+    const apl_app_config config = {.database_path = path};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_ERR_DB_OPEN);
+    cr_assert_not_null(strstr(apl_error_message(&error), "known-good backup"));
+    cr_assert_null(apl_db_handle(&app.db));
+
+    char actual[sizeof(contents)];
+    file = fopen(path, "rb");
+    cr_assert_not_null(file);
+    cr_assert_eq(fread(actual, 1, sizeof(actual), file), sizeof(actual));
+    cr_assert_eq(fgetc(file), EOF);
+    cr_assert_eq(memcmp(actual, contents, sizeof(actual)), 0);
+    cr_assert_eq(fclose(file), 0);
+    cr_assert_eq(apl_test_remove_temp_dir(dir, &error), APL_OK);
 }
 
 Test(app_lifecycle, reports_the_open_default_database_path)
