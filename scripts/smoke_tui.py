@@ -433,7 +433,7 @@ class Smoke:
         x = x_origin + int(self.cell_width * (column + 0.5))
         y = y_origin + int(self.cell_height * (row + 0.5))
         self.run(
-            ["xdotool", "mousemove", "--sync", str(x), str(y), "click", "1"],
+            ["xdotool", "mousemove", str(x), str(y), "click", "1"],
             env=self.display_env,
         )
         time.sleep(0.15)
@@ -706,6 +706,60 @@ class Smoke:
             output.write("\n\n----- xterm output (raw) -----\n")
             output.write(self.read_xterm_log())
         return destination
+
+    def check_team_isolation(self) -> None:
+        self.start_xterm(geometry="120x24")
+        self.wait_for_content("team isolation startup", ("Team: Ferrari",))
+        self.run_command("team switch McLaren")
+        self.wait_for_content("McLaren active", ("Team: McLaren",))
+        self.run_command("money currency --code GBP")
+        self.run_command("money income --amount 123.00 --date 2026-02-01 --category Sponsor --description 'McLaren sponsor'")
+        self.wait_for_content("McLaren income review", ("Review money entry", "GBP 123.00"))
+        self.send_keys("Return")
+        self.wait_for_content("McLaren income saved", ("Saved Income GBP 123.00",))
+        self.run_command("car new --label MCL-26 --chassis MC1")
+        self.wait_for_content("McLaren car created", ("Identifier: MCL-26",))
+        self.run_command("part-type new --category Brakes --name Disc")
+        self.run_command("part-unit new --type 2 --serial MCL-1")
+        self.run_command("part-unit install 2 --car MCL-26 --position rear --date 2026-02-02")
+        self.wait_for_content("McLaren install review", ("Review lifecycle action", "MCL-26"))
+        self.send_keys("Tab", "Return")
+        self.wait_for_database(
+            "McLaren installation",
+            lambda: self.database_query("SELECT COUNT(*) FROM lifecycle_events WHERE team_id = 2")
+            == (1,),
+        )
+        self.run_command("event new --name 'McLaren shakedown' --date 2026-02-20")
+        self.wait_for_database(
+            "McLaren event",
+            lambda: self.database_query("SELECT name FROM events WHERE team_id = 2")
+            == ("McLaren shakedown",),
+        )
+
+        views = (
+            ("money", "Test tyres", "McLaren sponsor"),
+            ("parts", "SF-26", "MCL-26"),
+            ("events", "Race weekend", "McLaren shakedown"),
+        )
+        for team in ("McLaren", "Ferrari"):
+            self.run_command(f"team switch {team}")
+            for view, ferrari_record, mclaren_record in views:
+                own, other = (ferrari_record, mclaren_record) if team == "Ferrari" else (
+                    mclaren_record, ferrari_record
+                )
+                self.run_command(f"view {view}")
+                self.wait_for_content(f"{team} default {view}", (f"Team: {team}", own))
+                if other in self.visible_text():
+                    self.fail(f"{team} default {view} showed another team's record: {other}")
+        self.run_command("overview all")
+        self.wait_for_content(
+            "explicit all-teams comparison",
+            ("All teams (* active)", "* Ferrari", "McLaren", "EUR 800.00", "GBP 123.00"),
+        )
+        self.quit()
+        self.check_exit_status()
+        self.check_window_cleanup()
+        self.log("default Money, Parts, and Events isolated both populated teams")
 
     def run_checks(self) -> None:
         self.start_display()
@@ -1393,6 +1447,7 @@ class Smoke:
 
         self.check_database()
         self.log("isolated database was created, migrated, and retained team state")
+        self.check_team_isolation()
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
