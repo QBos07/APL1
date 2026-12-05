@@ -16,22 +16,24 @@ The product requirements define the intended behavior and acceptance criteria: [
 
 ## Project status
 
-Phases 2, 3, and 4 are implemented. The TUI has a modern shell with a window/menu
-bar, vertical view tabs, a persistent bottom status bar, a bottom-rail team
-switcher, interactive form/choice dialogs, and an ex-style command line. Teams,
+The TUI has a window/menu bar, vertical view tabs, a persistent bottom status
+bar, a bottom-rail team switcher, interactive dialogs, and an ex-style command line. Teams,
 drivers, dated team memberships, seasons/periods, cars/chassis, the money ledger
 (opening balance, income, expenses, traceable corrections), budget plans with
-planned-versus-actual reports, and the team-scoped activity history are
-maintained through menus, dialogs, and commands that share the same use cases.
+planned-versus-actual reports, development projects, parts, events and outcomes,
+and team-scoped activity history are accessible through the TUI and commands.
 Team create/rename/archive, reference/membership changes, money entries,
 corrections, and budget-plan edits are recorded transactionally and remain
 visible in History. Contextual, mouse-clickable key hints appear in the body
 footer, the window-bar **Records** menu opens People, Seasons, Cars, the Money
 ledger, and Budget report directly, the **Keys** button opens keyboard help, and
 the **Quit** button exits the application. Reference records and money amounts
-are never seeded or generated. Other sections currently show an honest
-placeholder until their phase lands. The remaining work is divided into small
-slices in [WORK_BREAKDOWN.md](WORK_BREAKDOWN.md).
+are never seeded or generated.
+
+The [Phase 10 acceptance review](work-items/phase-10/10.9-mvp-acceptance-review.md)
+is complete. The MVP gate remains unmet: driver membership details need tighter
+team scoping, the overview needs recent activity, and History needs text search.
+Follow-up items are listed in [WORK_BREAKDOWN.md](WORK_BREAKDOWN.md).
 
 ## Build and test
 
@@ -76,8 +78,9 @@ configure arguments. Manual incremental CMake/CTest commands remain available.
 The interactive smoke check runs the real application in xterm on a private
 Xvfb display. It exercises the window-bar dropdowns (keyboard and mouse), tab
 switching, dialog-based team creation, the rail/status team switcher, command
-cancel/navigation/team actions, resizing with an open menu/dialog, quit and
-relaunch persistence, and a limited-color (`xterm-mono`) launch. It requires
+cancel/navigation/team actions, resizing with an open menu/dialog, and a
+no-color launch. It also checks team isolation, ledger, parts and outcome
+workflows across restarts, and a manual database restore. It requires
 Python 3, `Xvfb`, `xterm`, and `xdotool`:
 
 ```sh

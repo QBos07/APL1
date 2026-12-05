@@ -341,9 +341,17 @@ Goal: verify the integrated product against the requirements before expanding sc
 - [x] **10.6 Review database error handling.** Exercise locked/unwritable/corrupt or migration-failure cases where practical; show actionable messages and avoid partial writes. [Work item](work-items/phase-10/10.6-database-error-handling.md)
 - [x] **10.7 Review terminal usability.** Test keyboard-only, mouse use, small terminal sizes, resize, and no-color operation. [Work item](work-items/phase-10/10.7-terminal-usability-review.md)
 - [x] **10.8 Document database location and backup/restore guidance.** Do not claim backup support until it is tested. [Work item](work-items/phase-10/10.8-database-guidance.md)
-- [ ] **10.9 Recheck MVP acceptance criteria.** Review every criterion in `REQUIREMENTS.md`; record gaps as new small tasks rather than silently widening the release. [Work item](work-items/phase-10/10.9-mvp-acceptance-review.md)
+- [x] **10.9 Recheck MVP acceptance criteria.** Review every criterion in `REQUIREMENTS.md`; record gaps as new small tasks rather than silently widening the release. [Work item](work-items/phase-10/10.9-mvp-acceptance-review.md)
 
 **Gate:** the MVP acceptance criteria pass, user data survives restart, and failures do not silently corrupt or partially apply a record.
+
+**Result:** Review complete; MVP gate not met. The [acceptance review](work-items/phase-10/10.9-mvp-acceptance-review.md) records evidence and the remaining gaps in criteria 2 and 7:
+
+- [ ] [10.F1 Scope driver membership history to the selected team](work-items/phase-10/10.F1-scope-driver-membership-history.md).
+- [ ] [10.F2 Show recent activity on the active-team overview](work-items/phase-10/10.F2-add-overview-recent-activity.md).
+- [ ] [10.F3 Search the activity timeline](work-items/phase-10/10.F3-search-the-activity-timeline.md).
+
+Terminal usability follow-up: [10.F4 Keep full validation errors readable in narrow terminals](work-items/phase-10/10.F4-show-complete-validation-errors.md).
 
 ## Later, deliberately not decomposed yet
 
