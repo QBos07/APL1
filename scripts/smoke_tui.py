@@ -825,6 +825,61 @@ class Smoke:
         self.check_window_cleanup()
         self.log("project timeline, both unit histories, and linked expense survived restart")
 
+    def check_outcome_workflow(self) -> None:
+        self.start_xterm(geometry="120x26")
+        self.wait_for_content("outcome workflow startup", ("Team: Ferrari",))
+        self.run_command("driver new --name 'Second Driver'")
+        self.wait_for_content("second driver created", ("Name: Second Driver",))
+        self.run_command("membership add --driver 'Second Driver' --start 2026-01-01 --role Reserve")
+        self.wait_for_content("second driver membership", ("2026-01-01 to open", "role: Reserve"))
+        self.run_command("event show 1")
+        self.wait_for_content("recorded event detail", ("Race weekend", "2026-02-15", "Race"))
+        self.run_command("session show 1")
+        self.wait_for_content(
+            "zero laps and an absent outcome",
+            ("Charles Leclerc | recorded", "laps:0", "Second Driver | no outcome record"),
+        )
+        self.run_command("outcome enter 2 --status Ran")
+        self.wait_for_content(
+            "recorded row with missing laps", ("Second Driver | recorded", "laps:not recorded status:Ran"),
+        )
+        self.run_command("outcome enter 1 --laps 12")
+        self.wait_for_content(
+            "outcome correction review", ("Review outcome correction", "Before:", "Laps: 0", "After:", "Laps: 12"),
+        )
+        self.send_keys("Tab", "Return")
+        self.wait_for_content("correction saved", ("Outcome corrected.", "laps:12"))
+        self.quit()
+        self.check_exit_status()
+        self.check_window_cleanup()
+
+        self.start_xterm(geometry="120x26")
+        self.wait_for_content("outcome workflow restart", ("Team: Ferrari",))
+        self.run_command("event show 1")
+        self.run_command("session show 1")
+        self.wait_for_content(
+            "reopened recorded values", ("Charles Leclerc | recorded", "laps:12",
+                                         "Second Driver | recorded", "laps:not recorded status:Ran"),
+        )
+        self.run_command("outcome history 1")
+        self.wait_for_content("reopened correction before", ("Correction 1/1", "Before:", "Laps: 0"))
+        self.send_keys("v")
+        self.wait_for_content("reopened correction after", ("Correction 1/1", "After:", "Laps: 12"))
+        self.send_keys("Escape")
+        self.run_command("outcome summary")
+        self.send_keys("Return")
+        self.wait_for_content(
+            "reopened recorded-value summary",
+            ("Recorded-value summary", "Team: Ferrari", "Event: Race weekend", "Session: Race",
+             "Outcome records: 2", "Laps total: 12", "Outcomes with laps recorded: 1",
+             "Outcomes with laps missing: 1", "Missing laps are excluded, not treated as zero."),
+        )
+        self.send_keys("Escape")
+        self.quit()
+        self.check_exit_status()
+        self.check_window_cleanup()
+        self.log("outcome correction history and scoped totals survived restart; missing laps stayed missing")
+
     def run_checks(self) -> None:
         self.start_display()
         self.start_xterm()
@@ -1536,6 +1591,7 @@ class Smoke:
         self.log("isolated database was created, migrated, and retained team state")
         self.check_team_isolation()
         self.check_replacement_workflow()
+        self.check_outcome_workflow()
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

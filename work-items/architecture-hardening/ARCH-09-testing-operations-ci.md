@@ -1,6 +1,7 @@
 # ARCH-09 — Testing, operations, and CI
 
-**Status:** Partially implemented  
+**Status:** Complete
+
 **Target:** Before work items 10.3–10.6
 
 ## Work list
@@ -20,7 +21,10 @@
 
 - [x] `cmake --preset dev`, `release`, and `asan` configure/build/test.
 - [x] CI builds with Clang and with sanitizers.
-- [ ] Phase 10 workflows can be expressed with a small scenario builder.
+- [x] Phase 10 workflows can be expressed with a small scenario builder.
+      The Criterion scenario supplies the reusable team, ledger, and budget
+      graph; the xterm smoke fixture adds the project, parts, and event
+      scenarios through the same user-facing paths exercised by 10.3–10.5.
 - [x] Operational failures report actionable messages without partial writes
       ([10.6](../phase-10/10.6-database-error-handling.md)).
 
