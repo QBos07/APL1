@@ -743,19 +743,26 @@ static void draw_dialog(shell_state *const state)
     }
 
     const int button_row = (int)rows - 2;
+    const bool compact_buttons = cols < APL_TUI_DIALOG_STANDARD_BUTTON_COLS;
     switch (state->dialog.kind) {
     case APL_TUI_DIALOG_FORM: {
-        for (unsigned index = 0; index < state->dialog.field_count; ++index) {
-            const unsigned row = APL_TUI_DIALOG_CONTENT_ROW + index;
-            if (row >= (unsigned)button_row) {
-                break;
-            }
+        const apl_tui_dialog_field_range visible =
+            apl_tui_dialog_form_viewport(&state->dialog, rows);
+        for (unsigned index = visible.first; index < visible.end; ++index) {
+            const unsigned row = APL_TUI_DIALOG_CONTENT_ROW + index - visible.first;
             const apl_tui_dialog_field *const field = &state->dialog.fields[index];
             const bool focused = state->dialog.focus == index;
+            size_t label_size = strlen(field->label);
+            if (compact_buttons) {
+                const char *const hint = strstr(field->label, " (");
+                if (hint != nullptr) {
+                    label_size = (size_t)(hint - field->label);
+                }
+            }
             char line[APL_TUI_DIALOG_FIELD_LABEL_MAX + APL_TUI_DIALOG_FIELD_VALUE_MAX + 24];
-            (void)snprintf(line, sizeof(line), "%c %s: %s%s%s", focused ? '>' : ' ', field->label,
-                           field->value, focused ? "\xe2\x96\x88" : "",
-                           field->invalid ? "  !" : "");
+            (void)snprintf(line, sizeof(line), "%c %.*s: %s%s%s", focused ? '>' : ' ',
+                           (int)label_size, field->label, field->value,
+                           focused ? "\xe2\x96\x88" : "", field->invalid ? "  !" : "");
             apl_tui_theme_apply(&state->theme, overlay,
                                 field->invalid
                                     ? APL_TUI_ROLE_ERROR
@@ -775,7 +782,9 @@ static void draw_dialog(shell_state *const state)
                             state->dialog.focus == state->dialog.field_count + 1
                                 ? APL_TUI_ROLE_SELECTION
                                 : APL_TUI_ROLE_DIALOG);
-        apl_tui_frame_draw_text(overlay, button_row, 14, "[ Cancel ]");
+        apl_tui_frame_draw_text(overlay, button_row,
+                                compact_buttons ? (int)APL_TUI_DIALOG_COMPACT_BUTTON_COLUMN : 14,
+                                "[ Cancel ]");
         break;
     }
     case APL_TUI_DIALOG_CHOICE: {
@@ -809,11 +818,14 @@ static void draw_dialog(shell_state *const state)
         apl_tui_theme_apply(&state->theme, overlay,
                             state->dialog.focus == 0 ? APL_TUI_ROLE_SELECTION
                                                      : APL_TUI_ROLE_DIALOG);
-        apl_tui_frame_draw_text(overlay, button_row, 2, "[ Cancel ]");
+        apl_tui_frame_draw_text(overlay, button_row, 2,
+                                compact_buttons ? "[Cancel]" : "[ Cancel ]");
         apl_tui_theme_apply(&state->theme, overlay,
                             state->dialog.focus == 1 ? APL_TUI_ROLE_SELECTION
                                                      : APL_TUI_ROLE_DIALOG);
-        apl_tui_frame_draw_text(overlay, button_row, 15, "[ Confirm ]");
+        apl_tui_frame_draw_text(overlay, button_row,
+                                compact_buttons ? (int)APL_TUI_DIALOG_COMPACT_BUTTON_COLUMN : 15,
+                                compact_buttons ? "[Confirm]" : "[ Confirm ]");
         break;
     }
     case APL_TUI_DIALOG_ERROR: {

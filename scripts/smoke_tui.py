@@ -264,7 +264,9 @@ class Smoke:
         self.fail("could not allocate a free Xvfb display (tried :90 through :129)")
 
     # ---------------------------------------------------------------- xterm
-    def start_xterm(self, geometry: str = "80x24", term: str = "xterm-256color") -> None:
+    def start_xterm(
+        self, geometry: str = "80x24", term: str = "xterm-256color", *, no_color: bool = False
+    ) -> None:
         columns, rows = (int(part) for part in geometry.split("x"))
         self.launch_count += 1
         self.title = (
@@ -283,6 +285,8 @@ class Smoke:
                 "LC_ALL": "C.UTF-8",
             }
         )
+        if no_color:
+            env["NO_COLOR"] = "1"
         (self.temp_dir / "xdg").mkdir(exist_ok=True)
         (self.temp_dir / "home").mkdir(exist_ok=True)
 
@@ -302,6 +306,8 @@ class Smoke:
                 self.title,
                 "-geometry",
                 geometry,
+                "-tn",
+                term,
                 "-l",
                 "-lf",
                 str(self.xterm_log),
@@ -1506,18 +1512,26 @@ class Smoke:
         self.check_exit_status()
         self.check_window_cleanup()
 
-        if self.supports_terminal("xterm-mono"):
-            self.start_xterm(term="xterm-mono")
-            self.wait_for_content(
-                "limited-color startup",
-                ("Overview", "Teams", "Ferrari", ": commands"),
-            )
-            self.quit_via_button()
-            self.check_exit_status()
-            self.check_window_cleanup()
-            self.log("limited-color terminal remained fully operable")
-        else:
-            self.log("xterm-mono terminfo unavailable; limited-color launch skipped")
+        monochrome_term = "xterm-mono" if self.supports_terminal("xterm-mono") else "xterm-256color"
+        self.start_xterm(geometry="120x24", term=monochrome_term, no_color=True)
+        self.wait_for_content(
+            "no-color team and selection cues", ("Overview", ">* Ferrari", "Team: Ferrari", ": commands"),
+        )
+        self.send_keys("n")
+        self.wait_for_content("no-color create form", ("Create team", "> Name:", "[ Cancel ]"))
+        self.type_text("Ferrari")
+        self.send_keys("Return")
+        self.wait_for_content("no-color error cues", ("already exists", "Ferrari", "[error]"))
+        cancel_row, cancel_col = next(
+            (row, line.index("[ Cancel ]") + 2)
+            for row, line in enumerate(self.visible_text().splitlines()) if "[ Cancel ]" in line
+        )
+        self.click_cell(cancel_row, cancel_col)
+        self.wait_for_content("mouse cancelled no-color form", (">* Ferrari",))
+        self.quit_via_button()
+        self.check_exit_status()
+        self.check_window_cleanup()
+        self.log(f"NO_COLOR=1 ({monochrome_term}) retained selection, focus, and error cues")
 
         self.start_xterm(geometry="40x10")
         self.wait_for_content("compact startup", ("Overview", "Teams", "Parts"))
@@ -1526,7 +1540,41 @@ class Smoke:
         compact_screen = self.visible_text()
         if compact_screen.count("Create team") != 1:
             self.fail("compact dialog rendered its title more than once")
+        self.type_text("Draft")
+        self.run(
+            ["xdotool", "windowsize", "--usehints", self.window_id, "36", "9"],
+            env=self.display_env,
+        )
+        self.send_keys("F10")
+        self.wait_for_content("below-minimum resize notice", ("Terminal too small",))
+        self.run(
+            ["xdotool", "windowsize", "--usehints", self.window_id, "40", "10"],
+            env=self.display_env,
+        )
+        self.send_keys("F10")
+        self.wait_for_content(
+            "draft after compact resize", ("Create team", "Name: Draft", "[ Save ]", "[ Cancel ]"),
+        )
         self.send_keys("Escape")
+        self.wait_for_content("compact dialog returns to Teams", ("Team: Ferrari", "McLaren"))
+        if self.database_query("SELECT COUNT(*) FROM teams") != (3,):
+            self.fail("resizing and cancelling the compact form created a team")
+        self.log("the 40x10 form retained its draft after shrinking below the supported size")
+
+        entries_before = self.database_query("SELECT COUNT(*) FROM ledger_entries")
+        self.run_command("money expense")
+        self.wait_for_content("compact expense form", ("Record expense", "> Amount:"))
+        for value, next_field in (("25", "Date"), ("2026-02-01", "Category"), ("Parts", "Description")):
+            self.type_text(value)
+            self.send_keys("Tab")
+            self.wait_for_content(f"compact focus reaches {next_field}", (f"> {next_field}:",))
+        self.type_text("Draft")
+        self.send_keys("Return")
+        self.wait_for_content("compact review controls", ("Review money entry", "[Cancel]", "[Confirm]"))
+        self.click_cell(7, 22)
+        self.wait_for_content("compact review cancelled by mouse", ("Cancelled",))
+        if self.database_query("SELECT COUNT(*) FROM ledger_entries") != entries_before:
+            self.fail("cancelling the compact expense review wrote a ledger entry")
         self.run_command("overview active")
         self.wait_for_content(
             "compact overview", ("Active team: Ferrari", "Money: EUR 800.00", "Enter open")

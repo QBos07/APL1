@@ -212,7 +212,7 @@ if(BUILD_TESTING)
         )
 
         set_tests_properties(apl1_tui_smoke PROPERTIES
-            TIMEOUT 90
+            TIMEOUT 150
             LABELS "tui;smoke"
         )
     endif()

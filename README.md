@@ -132,6 +132,12 @@ quit. Team details support editing (`e`) and archiving (`x`, with confirmation).
 terminal (e.g. `apl1 < /dev/null`) fails cleanly with a message on stderr,
 creates no database file, and exits with the terminal-failure code.
 
+Use 80×24 or larger for comfortable reading. The 40×10 minimum uses a
+compact tab rail and scrolls form fields as focus moves; `Tab` and
+`Shift+Tab` move between fields and buttons. If the terminal is smaller,
+resize it to resume or press `q` to quit. Set `NO_COLOR=1` to disable the
+color theme while keeping text and focus markers.
+
 ### Command-line options
 
 ```text

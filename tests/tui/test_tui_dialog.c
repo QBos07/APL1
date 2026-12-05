@@ -198,3 +198,27 @@ Test(tui_dialog, hit_testing_matches_drawn_control_rows)
     cr_assert_eq(apl_tui_dialog_control_at(&dialog, 12, 40, 4, 2), 1);
     cr_assert_eq(apl_tui_dialog_control_at(&dialog, 12, 40, 5, 2), UINT_MAX);
 }
+Test(tui_dialog, compact_form_keeps_focused_fields_and_buttons_clickable)
+{
+    apl_tui_dialog dialog;
+    apl_tui_dialog_open_form(&dialog, "Expense", "");
+    (void)apl_tui_dialog_add_field(&dialog, "Amount", "", true);
+    (void)apl_tui_dialog_add_field(&dialog, "Date", "", true);
+    (void)apl_tui_dialog_add_field(&dialog, "Category", "", true);
+    (void)apl_tui_dialog_add_field(&dialog, "Description", "", true);
+    (void)apl_tui_dialog_add_field(&dialog, "Project", "", false);
+    apl_tui_dialog_set_field_error(&dialog, 3, "Description is required");
+
+    const apl_tui_dialog_field_range visible = apl_tui_dialog_form_viewport(&dialog, 8);
+    cr_assert_eq(visible.first, 2);
+    cr_assert_eq(visible.end, 4);
+    cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 3, 2), 2);
+    cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 4, 2), 3);
+    cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 5, 2), UINT_MAX);
+    cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 6, 2), 5);  /* Save */
+    cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 6, 11), 6); /* Cancel */
+
+    apl_tui_dialog_open_confirm(&dialog, "Review", "");
+    cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 6, 2), 0);
+    cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 6, 11), 1);
+}

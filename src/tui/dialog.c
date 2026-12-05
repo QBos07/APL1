@@ -452,6 +452,18 @@ unsigned apl_tui_dialog_visible_options(const apl_tui_dialog *const dialog, cons
     return rows - 5;
 }
 
+apl_tui_dialog_field_range apl_tui_dialog_form_viewport(const apl_tui_dialog *const dialog,
+                                                        const unsigned rows)
+{
+    /* Leave room for the header, buttons, border, and any validation line. */
+    const unsigned reserved = APL_TUI_DIALOG_CONTENT_ROW + 2 + (dialog->validation[0] != '\0');
+    const unsigned capacity =
+        rows > reserved ? apl_min_unsigned(rows - reserved, dialog->field_count) : 0;
+    const unsigned end =
+        apl_max_unsigned(capacity, apl_min_unsigned(dialog->focus + 1, dialog->field_count));
+    return (apl_tui_dialog_field_range){.first = end - capacity, .end = end};
+}
+
 unsigned apl_tui_dialog_control_at(const apl_tui_dialog *const dialog, const unsigned rows,
                                    const unsigned cols, const unsigned local_row,
                                    const unsigned local_column)
@@ -460,15 +472,17 @@ unsigned apl_tui_dialog_control_at(const apl_tui_dialog *const dialog, const uns
         return UINT_MAX;
     }
     const unsigned button_row = rows - 2;
+    const bool compact = cols < APL_TUI_DIALOG_STANDARD_BUTTON_COLS;
     switch (dialog->kind) {
     case APL_TUI_DIALOG_CONFIRM:
         if (local_row != button_row) {
             return UINT_MAX;
         }
-        if (local_column >= 2 && local_column < 12) {
+        if (local_column >= 2 && local_column < (compact ? 10U : 12U)) {
             return 0;
         }
-        if (local_column >= 15 && local_column < 26) {
+        const unsigned confirm = compact ? APL_TUI_DIALOG_COMPACT_BUTTON_COLUMN : 15;
+        if (local_column >= confirm && local_column < confirm + (compact ? 9U : 11U)) {
             return 1;
         }
         return UINT_MAX;
@@ -478,16 +492,20 @@ unsigned apl_tui_dialog_control_at(const apl_tui_dialog *const dialog, const uns
         }
         return UINT_MAX;
     case APL_TUI_DIALOG_FORM: {
-        if (local_row >= APL_TUI_DIALOG_CONTENT_ROW &&
-            local_row < APL_TUI_DIALOG_CONTENT_ROW + dialog->field_count) {
-            return local_row - APL_TUI_DIALOG_CONTENT_ROW;
-        }
         if (local_row == button_row) {
-            if (local_column >= 2 && local_column < 12) {
+            if (local_column >= 2 && local_column < (compact ? 10U : 12U)) {
                 return dialog->field_count;
             }
-            if (local_column >= 14 && local_column < 24) {
+            const unsigned cancel = compact ? APL_TUI_DIALOG_COMPACT_BUTTON_COLUMN : 14;
+            if (local_column >= cancel && local_column < cancel + 10) {
                 return dialog->field_count + 1;
+            }
+        }
+        if (local_row >= APL_TUI_DIALOG_CONTENT_ROW && local_row < button_row) {
+            const apl_tui_dialog_field_range visible = apl_tui_dialog_form_viewport(dialog, rows);
+            const unsigned field = visible.first + local_row - APL_TUI_DIALOG_CONTENT_ROW;
+            if (field < visible.end) {
+                return field;
             }
         }
         return UINT_MAX;

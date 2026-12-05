@@ -37,6 +37,8 @@ static constexpr size_t APL_TUI_DIALOG_VALIDATION_MAX = 256;
 static constexpr size_t APL_TUI_DIALOG_OPTIONS_MAX = 48;
 static constexpr size_t APL_TUI_DIALOG_OPTION_LABEL_MAX = 160;
 [[maybe_unused]] static constexpr unsigned APL_TUI_DIALOG_CONTENT_ROW = 3;
+[[maybe_unused]] static constexpr unsigned APL_TUI_DIALOG_STANDARD_BUTTON_COLS = 27;
+[[maybe_unused]] static constexpr unsigned APL_TUI_DIALOG_COMPACT_BUTTON_COLUMN = 11;
 
 typedef struct apl_tui_dialog_field {
     char label[APL_TUI_DIALOG_FIELD_LABEL_MAX];
@@ -165,6 +167,15 @@ const apl_tui_dialog_field *apl_tui_dialog_field_at(const apl_tui_dialog *dialog
 
 /** Number of choice options visible in a dialog `rows` high. */
 unsigned apl_tui_dialog_visible_options(const apl_tui_dialog *dialog, unsigned rows);
+
+typedef struct apl_tui_dialog_field_range {
+    unsigned first;
+    unsigned end;
+} apl_tui_dialog_field_range;
+
+/** Visible form fields, including the focused field when space permits. */
+apl_tui_dialog_field_range apl_tui_dialog_form_viewport(const apl_tui_dialog *dialog,
+                                                        unsigned rows);
 
 /** Mouse hit test in overlay-local coordinates.
  *
