@@ -761,6 +761,70 @@ class Smoke:
         self.check_window_cleanup()
         self.log("default Money, Parts, and Events isolated both populated teams")
 
+    def check_replacement_workflow(self) -> None:
+        self.start_xterm(geometry="120x26")
+        self.wait_for_content("replacement workflow startup", ("Team: Ferrari",))
+        self.run_command(
+            "money expense --amount 75.00 --date 2026-02-05 --category Parts "
+            "--description 'Spare front wing'"
+        )
+        self.wait_for_content("replacement expense review", ("Review money entry", "EUR -75.00"))
+        self.send_keys("Return")
+        self.wait_for_content("replacement expense saved", ("Spare front wing", "EUR -75.00"))
+        expense_id, = self.database_query(
+            "SELECT id FROM ledger_entries WHERE description = 'Spare front wing'"
+        )
+        self.run_command("part-unit new --type 1 --serial Replacement-Wing")
+        self.wait_for_content("replacement unit saved", ("Part unit #", "Replacement-Wing"))
+        new_id, = self.database_query(
+            "SELECT id FROM part_units WHERE serial_number = 'Replacement-Wing'"
+        )
+        self.run_command(
+            f"part-unit replace 1 --new-unit {new_id} --car SF-26 --position front "
+            f"--date 2026-02-05 --reason Wear --transaction {expense_id}"
+        )
+        self.wait_for_content("replacement review", ("Confirm replacement", f"#{expense_id}", "SF-26"))
+        self.send_keys("Tab", "Return")
+        self.wait_for_content(
+            "replacement saved",
+            ("Replacement recorded", "2026-02-05", f"Expense #{expense_id}", "Spare front wing"),
+        )
+        self.quit()
+        self.check_exit_status()
+        self.check_window_cleanup()
+
+        self.start_xterm(geometry="120x26")
+        self.wait_for_content("replacement workflow restart", ("Team: Ferrari",))
+        self.run_command("view development")
+        self.send_keys("Return")
+        self.wait_for_content("reopened project timeline", ("Project: Aero", "2026-01-10", "First update"))
+        self.run_command("part-unit show 1")
+        self.wait_for_content(
+            "old unit history after restart",
+            ("Lifecycle history (entered-date order)", "2026-02-01  Install",
+             "2026-02-05  Replace", "Reason: Wear", f"Expense #{expense_id}"),
+        )
+        self.run_command("parts fitment")
+        self.wait_for_content("reopened fitment", ("Recorded fitment slots: 1", "SF-26", "front"))
+        self.send_keys("Return")
+        self.wait_for_content(
+            "reopened replacement unit",
+            ("Replacement-Wing", "Current fitment: SF-26 at front", "2026-02-05  Replace",
+             f"Expense #{expense_id}", "net cost EUR 75.00"),
+        )
+        self.send_keys("c")
+        self.wait_for_content(
+            "linked ledger detail", (f"Entry ID: #{expense_id}", "Spare front wing", "EUR -75.00"),
+        )
+        self.run_command("view history")
+        self.wait_for_content(
+            "replacement and link audit", ("History: active team", "lifecycle_replaced", "lifecycle_cost_linked"),
+        )
+        self.quit()
+        self.check_exit_status()
+        self.check_window_cleanup()
+        self.log("project timeline, both unit histories, and linked expense survived restart")
+
     def run_checks(self) -> None:
         self.start_display()
         self.start_xterm()
@@ -1471,6 +1535,7 @@ class Smoke:
         self.check_database()
         self.log("isolated database was created, migrated, and retained team state")
         self.check_team_isolation()
+        self.check_replacement_workflow()
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

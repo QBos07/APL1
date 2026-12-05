@@ -186,3 +186,81 @@ Test(lifecycle_cost_link, rejects_non_expense_and_cross_team_links)
 
     close_test_app(&app, dir, &err);
 }
+
+Test(lifecycle_cost_link, linked_replacement_and_its_audits_commit_together)
+{
+    char dir[APL_TEST_DIR_MAX];
+    char path[APL_TEST_PATH_MAX];
+    apl_error error;
+    apl_error_init(&error);
+    apl_app app = {};
+    open_test_app(&app, dir, sizeof(dir), path, sizeof(path), &error);
+    const apl_team team = make_team(&app, "Ferrari", &error);
+    const int64_t car = make_car(&app, team.id, "SF-26", &error);
+    const int64_t old_unit = make_unit(&app, team.id, "FW-100", &error);
+    const int64_t new_unit = make_unit(&app, team.id, "FW-200", &error);
+    const int64_t expense = set_currency_and_expense(&app, team.id, &error);
+    apl_lifecycle_event event = {};
+    cr_assert_eq(apl_lifecycle_service_install(&app, team.id, old_unit, car, "front", "2026-01-01",
+                                               "", "", "", "", &event, &error),
+                 APL_OK);
+
+    sqlite3 *const handle = apl_db_handle(&app.db);
+    cr_assert_eq(sqlite3_exec(handle,
+                              "CREATE TEMP TRIGGER fail_cost_audit BEFORE INSERT ON activity_events"
+                              " WHEN NEW.action = 'lifecycle_cost_linked'"
+                              " BEGIN SELECT RAISE(ABORT, 'injected cost audit failure'); END;",
+                              nullptr, nullptr, nullptr),
+                 SQLITE_OK);
+    cr_assert_neq(apl_lifecycle_service_replace_linked(&app, team.id, car, "front", old_unit,
+                                                       new_unit, "2026-01-20", "", "wear", "", "",
+                                                       expense, &event, &error),
+                  APL_OK);
+    cr_assert_not_null(strstr(apl_error_message(&error), "injected cost audit failure"));
+
+    apl_fitment_row *fitment = nullptr;
+    size_t count = 0;
+    cr_assert_eq(apl_lifecycle_service_current_fitment(&app, team.id, &fitment, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_eq(fitment[0].unit_id, old_unit);
+    apl_lifecycle_service_free_fitment(fitment);
+    const apl_activity_filter audit_filter = {.team_id = team.id, .action = "lifecycle_replaced"};
+    apl_activity_event *audits = nullptr;
+    cr_assert_eq(apl_activity_repository_list(&app.db, &audit_filter, &audits, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 0);
+    apl_activity_repository_free_events(audits);
+
+    cr_assert_eq(sqlite3_exec(handle, "DROP TRIGGER fail_cost_audit;", nullptr, nullptr, nullptr),
+                 SQLITE_OK);
+    cr_assert_eq(apl_lifecycle_service_replace_linked(&app, team.id, car, "front", old_unit,
+                                                      new_unit, "2026-01-20", "", "wear", "", "",
+                                                      expense, &event, &error),
+                 APL_OK, "%s", apl_error_message(&error));
+    const int64_t replacement_id = event.id;
+
+    apl_app_stop(&app);
+    const apl_app_config config = {.database_path = path};
+    cr_assert_eq(apl_app_start(&app, &config, &error), APL_OK);
+    apl_lifecycle_history_entry *history = nullptr;
+    cr_assert_eq(apl_lifecycle_service_list_unit(&app, team.id, old_unit, &history, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 2);
+    cr_assert_eq(history[0].event.action, APL_LIFECYCLE_INSTALL);
+    cr_assert_eq(history[1].event.id, replacement_id);
+    cr_assert_eq(history[1].event.transaction_id, expense);
+    apl_lifecycle_service_free_history(history);
+    cr_assert_eq(apl_lifecycle_service_list_unit(&app, team.id, new_unit, &history, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_eq(history[0].event.id, replacement_id);
+    cr_assert_eq(history[0].event.transaction_id, expense);
+    apl_lifecycle_service_free_history(history);
+    cr_assert_eq(apl_lifecycle_service_current_fitment(&app, team.id, &fitment, &count, &error),
+                 APL_OK);
+    cr_assert_eq(count, 1);
+    cr_assert_eq(fitment[0].unit_id, new_unit);
+    apl_lifecycle_service_free_fitment(fitment);
+    close_test_app(&app, dir, &error);
+}

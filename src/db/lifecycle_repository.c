@@ -59,6 +59,12 @@ static apl_status write_error(sqlite3 *const handle, apl_error *const error)
         apl_error_set(error, APL_ERR_NOT_FOUND, "the referenced unit/car or team no longer exists");
         return APL_ERR_NOT_FOUND;
     }
+    if (extended == SQLITE_CONSTRAINT_UNIQUE) {
+        apl_error_set(error, APL_ERR_CONFLICT,
+                      "expense transaction is already linked to a replacement");
+        apl_error_set_field(error, APL_FIELD_TRANSACTION);
+        return APL_ERR_CONFLICT;
+    }
     if (extended == SQLITE_CONSTRAINT_CHECK || extended == SQLITE_CONSTRAINT_TRIGGER) {
         apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "lifecycle event violates a stored rule: %s",
                       sqlite3_errmsg(handle));

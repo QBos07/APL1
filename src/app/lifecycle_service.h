@@ -63,6 +63,15 @@ apl_status apl_lifecycle_service_replace(const apl_app *app, int64_t team_id, in
                                          const char *usage, const char *notes,
                                          apl_lifecycle_event *out_event, apl_error *error);
 
+/** Record a replacement and its optional existing expense link in one transaction. */
+apl_status apl_lifecycle_service_replace_linked(const apl_app *app, int64_t team_id, int64_t car_id,
+                                                const char *position, int64_t old_unit_id,
+                                                int64_t new_unit_id, const char *event_date,
+                                                const char *event_label, const char *reason,
+                                                const char *usage, const char *notes,
+                                                int64_t transaction_id,
+                                                apl_lifecycle_event *out_event, apl_error *error);
+
 /** Link (or clear, when `transaction_id` is 0) an optional actual cost on a
  *  replacement event (work item 6.7).
  *

@@ -289,20 +289,71 @@ apl_status apl_lifecycle_service_dispose(const apl_app *const app, const int64_t
     return apl_use_case_commit(&transaction, "cannot record dispose", error);
 }
 
-apl_status apl_lifecycle_service_replace(const apl_app *const app, const int64_t team_id,
-                                         const int64_t car_id, const char *const position,
-                                         const int64_t old_unit_id, const int64_t new_unit_id,
-                                         const char *const event_date,
-                                         const char *const event_label, const char *const reason,
-                                         const char *const usage, const char *const notes,
-                                         apl_lifecycle_event *const out_event,
-                                         apl_error *const error)
+static apl_status validate_replacement_cost(const apl_app *const app, const int64_t team_id,
+                                            const int64_t transaction_id, apl_error *const error)
+{
+    if (transaction_id == 0) {
+        return APL_OK;
+    }
+    if (transaction_id < 0) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
+                      "replacement cost link must be a positive expense ID or empty");
+        apl_error_set_field(error, APL_FIELD_TRANSACTION);
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+
+    apl_ledger_entry entry = {};
+    apl_status status = apl_ledger_repository_get(&app->db, team_id, transaction_id, &entry, error);
+    if (status == APL_OK && entry.classification != APL_LEDGER_KIND_EXPENSE) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
+                      "only an expense transaction can be linked as a replacement cost");
+        status = APL_ERR_INVALID_ARGUMENT;
+    }
+    if (status == APL_OK) {
+        apl_team team = {};
+        status = apl_team_repository_get(&app->db, team_id, &team, error);
+        if (status == APL_OK && team.currency[0] != '\0' &&
+            strcmp(team.currency, entry.amount.currency) != 0) {
+            apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
+                          "the linked expense transaction uses a different currency than the team");
+            status = APL_ERR_INVALID_ARGUMENT;
+        }
+    }
+    if (status != APL_OK) {
+        apl_error_set_field(error, APL_FIELD_TRANSACTION);
+    }
+    return status;
+}
+
+static apl_status audit_cost_link(const apl_app *const app, const apl_lifecycle_event *const event,
+                                  apl_error *const error)
+{
+    apl_activity_change change = {};
+    const bool linked = event->transaction_id > 0;
+    apl_audit_change_text(&change, "cost_link", nullptr, true, linked ? "linked" : "", !linked);
+    char summary[APL_ACTIVITY_SUMMARY_MAX] = "Removed replacement cost link";
+    if (linked) {
+        (void)snprintf(summary, sizeof(summary), "Linked replacement to expense transaction %lld",
+                       (long long)event->transaction_id);
+    }
+    return apl_audit_append(app, event->team_id, "lifecycle_cost_linked",
+                            apl_record_kind_code(APL_RECORD_LIFECYCLE_EVENT), event->id, summary,
+                            &change, 1, error);
+}
+
+apl_status apl_lifecycle_service_replace_linked(
+    const apl_app *const app, const int64_t team_id, const int64_t car_id,
+    const char *const position, const int64_t old_unit_id, const int64_t new_unit_id,
+    const char *const event_date, const char *const event_label, const char *const reason,
+    const char *const usage, const char *const notes, const int64_t transaction_id,
+    apl_lifecycle_event *const out_event, apl_error *const error)
 {
     apl_lifecycle_event event = {.team_id = team_id,
                                  .action = APL_LIFECYCLE_REPLACE,
                                  .car_id = car_id,
                                  .old_unit_id = old_unit_id,
-                                 .new_unit_id = new_unit_id};
+                                 .new_unit_id = new_unit_id,
+                                 .transaction_id = transaction_id};
     (void)snprintf(event.position, sizeof(event.position), "%s", position);
     apl_status status =
         normalize_fields(event_date, event_label, reason, usage, notes, &event, error);
@@ -323,6 +374,11 @@ apl_status apl_lifecycle_service_replace(const apl_app *const app, const int64_t
     status = apl_use_case_begin(&transaction, app, "cannot record replacement", error);
     if (status != APL_OK) {
         return status;
+    }
+
+    status = validate_replacement_cost(app, team_id, transaction_id, error);
+    if (status != APL_OK) {
+        return apl_use_case_rollback(&transaction, status, "cannot record replacement", error);
     }
 
     /* The old unit must be the currently-recorded fitment here. */
@@ -384,10 +440,27 @@ apl_status apl_lifecycle_service_replace(const apl_app *const app, const int64_t
                                   apl_record_kind_code(APL_RECORD_LIFECYCLE_EVENT), out_event->id,
                                   summary, changes, 4, error);
     }
+    if (status == APL_OK && transaction_id > 0) {
+        status = audit_cost_link(app, out_event, error);
+    }
     if (status != APL_OK) {
         return apl_use_case_rollback(&transaction, status, "cannot record replacement", error);
     }
     return apl_use_case_commit(&transaction, "cannot record replacement", error);
+}
+
+apl_status apl_lifecycle_service_replace(const apl_app *const app, const int64_t team_id,
+                                         const int64_t car_id, const char *const position,
+                                         const int64_t old_unit_id, const int64_t new_unit_id,
+                                         const char *const event_date,
+                                         const char *const event_label, const char *const reason,
+                                         const char *const usage, const char *const notes,
+                                         apl_lifecycle_event *const out_event,
+                                         apl_error *const error)
+{
+    return apl_lifecycle_service_replace_linked(app, team_id, car_id, position, old_unit_id,
+                                                new_unit_id, event_date, event_label, reason, usage,
+                                                notes, 0, out_event, error);
 }
 
 apl_status apl_lifecycle_service_set_cost(const apl_app *const app, const int64_t team_id,
@@ -401,65 +474,19 @@ apl_status apl_lifecycle_service_set_cost(const apl_app *const app, const int64_
         return APL_ERR_INVALID_ARGUMENT;
     }
     *out_event = (apl_lifecycle_event){};
-    if (transaction_id < 0) {
-        apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
-                      "replacement cost link must be a positive expense ID or empty");
-        apl_error_set_field(error, APL_FIELD_TRANSACTION);
-        return APL_ERR_INVALID_ARGUMENT;
-    }
-
-    apl_status status = APL_OK;
-    if (transaction_id > 0) {
-        apl_ledger_entry entry = {};
-        status = apl_ledger_repository_get(&app->db, team_id, transaction_id, &entry, error);
-        if (status != APL_OK) {
-            apl_error_set_field(error, APL_FIELD_TRANSACTION);
-            return apl_use_case_with_context(status, "cannot link replacement cost", error);
-        }
-        if (entry.classification != APL_LEDGER_KIND_EXPENSE) {
-            apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
-                          "only an expense transaction can be linked as a replacement cost");
-            apl_error_set_field(error, APL_FIELD_TRANSACTION);
-            return apl_use_case_with_context(APL_ERR_INVALID_ARGUMENT,
-                                             "cannot link replacement cost", error);
-        }
-        apl_team team = {};
-        status = apl_team_repository_get(&app->db, team_id, &team, error);
-        if (status == APL_OK && team.currency[0] != '\0' &&
-            strcmp(team.currency, entry.amount.currency) != 0) {
-            apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
-                          "the linked expense transaction uses a different currency than the team");
-            apl_error_set_field(error, APL_FIELD_TRANSACTION);
-            status = APL_ERR_INVALID_ARGUMENT;
-        }
-        if (status != APL_OK) {
-            return apl_use_case_with_context(status, "cannot link replacement cost", error);
-        }
-    }
-
     apl_db_transaction transaction = {};
-    status = apl_use_case_begin(&transaction, app, "cannot link replacement cost", error);
+    apl_status status =
+        apl_use_case_begin(&transaction, app, "cannot link replacement cost", error);
     if (status != APL_OK) {
         return status;
     }
-    status = apl_lifecycle_repository_set_transaction(&app->db, team_id, event_id, transaction_id,
-                                                      out_event, error);
+    status = validate_replacement_cost(app, team_id, transaction_id, error);
     if (status == APL_OK) {
-        apl_activity_change change = {};
-        const char *const new_text = (out_event->transaction_id > 0) ? "linked" : "";
-        apl_audit_change_text(&change, "cost_link", nullptr, true, new_text,
-                              out_event->transaction_id == 0);
-        char summary[APL_ACTIVITY_SUMMARY_MAX];
-        if (out_event->transaction_id > 0) {
-            (void)snprintf(summary, sizeof(summary),
-                           "Linked replacement to expense transaction %lld",
-                           (long long)out_event->transaction_id);
-        } else {
-            (void)snprintf(summary, sizeof(summary), "Removed replacement cost link");
-        }
-        status = apl_audit_append(app, team_id, "lifecycle_cost_linked",
-                                  apl_record_kind_code(APL_RECORD_LIFECYCLE_EVENT), out_event->id,
-                                  summary, &change, 1, error);
+        status = apl_lifecycle_repository_set_transaction(&app->db, team_id, event_id,
+                                                          transaction_id, out_event, error);
+    }
+    if (status == APL_OK) {
+        status = audit_cost_link(app, out_event, error);
     }
     if (status != APL_OK) {
         return apl_use_case_rollback(&transaction, status, "cannot link replacement cost", error);

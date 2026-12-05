@@ -1,6 +1,7 @@
 #include "tui/shell_internal.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -1768,54 +1769,11 @@ bool perform_replace(shell_state *const state, const char *const old_unit,
     int64_t transaction_id = 0;
     if (transaction != nullptr && transaction[0] != '\0') {
         char *endptr = nullptr;
+        errno = 0;
         const long long parsed_id = strtoll(transaction, &endptr, 10);
-        if (endptr == transaction || *endptr != '\0' || parsed_id <= 0) {
+        if (errno == ERANGE || endptr == transaction || *endptr != '\0' || parsed_id <= 0) {
             apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
                           "expense transaction must be a positive ledger ID or blank");
-            apl_error_set_field(error, APL_FIELD_TRANSACTION);
-            set_status_from_error(state, "Cannot record replacement", error);
-            return false;
-        }
-        apl_ledger_entry entry = {};
-        status = apl_ledger_service_get(state->app, active_team_id(state), (int64_t)parsed_id,
-                                        &entry, error);
-        if (status != APL_OK || entry.classification != APL_LEDGER_KIND_EXPENSE) {
-            if (status == APL_OK) {
-                apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
-                              "only an existing expense transaction can be linked");
-            }
-            apl_error_set_field(error, APL_FIELD_TRANSACTION);
-            set_status_from_error(state, "Cannot record replacement", error);
-            return false;
-        }
-        if (state->active_team.currency[0] != '\0' &&
-            strcmp(state->active_team.currency, entry.amount.currency) != 0) {
-            apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
-                          "expense transaction currency does not match the team's currency");
-            apl_error_set_field(error, APL_FIELD_TRANSACTION);
-            set_status_from_error(state, "Cannot record replacement", error);
-            return false;
-        }
-        apl_lifecycle_filter linked_filter = {.team_id = active_team_id(state)};
-        apl_lifecycle_event *linked_events = nullptr;
-        size_t linked_count = 0;
-        status = apl_lifecycle_service_list(state->app, &linked_filter, &linked_events,
-                                            &linked_count, error);
-        if (status != APL_OK) {
-            set_status_from_error(state, "Cannot record replacement", error);
-            return false;
-        }
-        bool already_linked = false;
-        for (size_t index = 0; index < linked_count; ++index) {
-            if (linked_events[index].transaction_id == (int64_t)parsed_id) {
-                already_linked = true;
-                break;
-            }
-        }
-        apl_lifecycle_service_free_events(linked_events);
-        if (already_linked) {
-            apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
-                          "expense transaction is already linked to a replacement");
             apl_error_set_field(error, APL_FIELD_TRANSACTION);
             set_status_from_error(state, "Cannot record replacement", error);
             return false;
@@ -1829,25 +1787,12 @@ bool perform_replace(shell_state *const state, const char *const old_unit,
         return false;
     }
     apl_lifecycle_event stored = {};
-    status = apl_lifecycle_service_replace(state->app, active_team_id(state), car_id, position,
-                                           old_id, new_id, event_date, event_label, reason, usage,
-                                           notes, &stored, error);
+    status = apl_lifecycle_service_replace_linked(
+        state->app, active_team_id(state), car_id, position, old_id, new_id, event_date,
+        event_label, reason, usage, notes, transaction_id, &stored, error);
     if (status != APL_OK) {
         set_status_from_error(state, "Cannot record replacement", error);
         return false;
-    }
-    char link_warning[APL_TUI_DIALOG_MESSAGE_MAX] = "";
-    if (transaction_id > 0) {
-        apl_lifecycle_event linked = {};
-        status = apl_lifecycle_service_set_cost(state->app, active_team_id(state), stored.id,
-                                                transaction_id, &linked, error);
-        if (status != APL_OK) {
-            (void)snprintf(link_warning, sizeof(link_warning),
-                           "Replacement was recorded, but expense #%lld could not be linked: %s",
-                           (long long)transaction_id, apl_error_message(error));
-        } else {
-            stored = linked;
-        }
     }
     state->part_unit_detail.id = new_id;
     if (load_part_units(state, 0, error) != APL_OK ||
@@ -1856,10 +1801,6 @@ bool perform_replace(shell_state *const state, const char *const old_unit,
         return false;
     }
     state->screen = SHELL_SCREEN_PART_UNIT_DETAIL;
-    if (link_warning[0] != '\0') {
-        set_status_warning(state, "%s", link_warning);
-    } else {
-        set_status_success(state, "Replacement recorded on %s.", stored.event_date);
-    }
+    set_status_success(state, "Replacement recorded on %s.", stored.event_date);
     return true;
 }
