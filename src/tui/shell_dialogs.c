@@ -173,6 +173,11 @@ static void begin_replace_review(shell_state *const state)
 void handle_dialog_input(shell_state *const state, const ncinput *const input)
 {
     const uint32_t id = input->id;
+    if (state->dialog.kind == APL_TUI_DIALOG_FORM && state->dialog.validation[0] != '\0' &&
+        (id == NCKEY_PGUP || id == NCKEY_PGDOWN)) {
+        apl_tui_dialog_scroll_message(&state->dialog, id == NCKEY_PGUP ? -1 : 1);
+        return;
+    }
     if (state->dialog.kind == APL_TUI_DIALOG_CONFIRM && (id == NCKEY_PGUP || id == NCKEY_PGDOWN)) {
         apl_tui_dialog_scroll_message(&state->dialog, id == NCKEY_PGUP ? -6 : 6);
         return;

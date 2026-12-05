@@ -189,7 +189,7 @@ const char *apl_tui_dialog_message_row(const apl_tui_dialog *const dialog, const
         *length = bytes;
         return text + bytes + (text[bytes] == '\n' ? 1 : 0);
     }
-    if (dialog->message_wrap == APL_TUI_MESSAGE_WORDS) {
+    if (dialog->kind == APL_TUI_DIALOG_FORM || dialog->message_wrap == APL_TUI_MESSAGE_WORDS) {
         if (text[bytes] == ' ') {
             space = bytes;
         }
@@ -212,6 +212,11 @@ static const char *next_message_row(const apl_tui_dialog *const dialog, const ch
     return apl_tui_dialog_message_row(dialog, line, &length);
 }
 
+static const char *scroll_text(const apl_tui_dialog *const dialog)
+{
+    return dialog->kind == APL_TUI_DIALOG_FORM ? dialog->validation : dialog->message;
+}
+
 void apl_tui_dialog_set_message_viewport(apl_tui_dialog *const dialog, const unsigned width,
                                          const unsigned rows)
 {
@@ -224,7 +229,7 @@ void apl_tui_dialog_set_message_viewport(apl_tui_dialog *const dialog, const uns
     dialog->message_width = width;
     dialog->message_rows = rows;
     unsigned count = 0;
-    for (const char *cursor = dialog->message; *cursor != '\0';
+    for (const char *cursor = scroll_text(dialog); *cursor != '\0';
          cursor = next_message_row(dialog, cursor)) {
         ++count;
     }
@@ -236,7 +241,7 @@ void apl_tui_dialog_set_message_viewport(apl_tui_dialog *const dialog, const uns
 
 const char *apl_tui_dialog_visible_message(const apl_tui_dialog *const dialog)
 {
-    const char *line = dialog->message;
+    const char *line = scroll_text(dialog);
     for (unsigned offset = 0; offset < dialog->message_offset; ++offset) {
         const char *const next = next_message_row(dialog, line);
         if (*next == '\0') {
@@ -250,7 +255,8 @@ const char *apl_tui_dialog_visible_message(const apl_tui_dialog *const dialog)
 void apl_tui_dialog_scroll_message(apl_tui_dialog *const dialog, const int delta)
 {
     if (dialog == nullptr ||
-        (dialog->kind != APL_TUI_DIALOG_ERROR && dialog->kind != APL_TUI_DIALOG_CONFIRM)) {
+        (dialog->kind != APL_TUI_DIALOG_ERROR && dialog->kind != APL_TUI_DIALOG_CONFIRM &&
+         dialog->kind != APL_TUI_DIALOG_FORM)) {
         return;
     }
     if (delta < 0) {
@@ -297,6 +303,13 @@ void apl_tui_dialog_move_focus(apl_tui_dialog *const dialog, const int delta)
     }
 }
 
+static void set_validation_message(apl_tui_dialog *const dialog, const char *const message)
+{
+    apl_text_copy(dialog->validation, sizeof(dialog->validation), message);
+    dialog->message_offset = 0;
+    dialog->message_width = 0; /* Recalculate wrapping for the new error. */
+}
+
 static bool validate_fields(apl_tui_dialog *const dialog)
 {
     bool valid = true;
@@ -313,8 +326,7 @@ static bool validate_fields(apl_tui_dialog *const dialog)
         }
     }
     if (!valid) {
-        apl_text_copy(dialog->validation, sizeof(dialog->validation),
-                      "Fill in the required field marked above.");
+        set_validation_message(dialog, "Fill in the required field marked above.");
         dialog->focus = first_invalid;
     }
     return valid;
@@ -394,7 +406,7 @@ void apl_tui_dialog_set_field_error(apl_tui_dialog *const dialog, const unsigned
     apl_tui_dialog_field *const field = &dialog->fields[index];
     field->invalid = true;
     apl_text_copy(field->error, sizeof(field->error), message);
-    apl_text_copy(dialog->validation, sizeof(dialog->validation), message);
+    set_validation_message(dialog, message);
     dialog->focus = index;
 }
 

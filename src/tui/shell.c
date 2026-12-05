@@ -744,7 +744,7 @@ static void draw_dialog(shell_state *const state)
                                  : 2;
     apl_tui_frame_draw_text(overlay, 1, title_column, state->dialog.title);
     apl_tui_theme_apply(&state->theme, overlay, APL_TUI_ROLE_DIALOG);
-    if (state->dialog.kind == APL_TUI_DIALOG_FORM || state->dialog.kind == APL_TUI_DIALOG_CHOICE) {
+    if (state->dialog.kind == APL_TUI_DIALOG_CHOICE) {
         draw_dialog_message_line(overlay, 2, cols, state->dialog.message);
     }
 
@@ -752,6 +752,19 @@ static void draw_dialog(shell_state *const state)
     const bool compact_buttons = cols < APL_TUI_DIALOG_STANDARD_BUTTON_COLS;
     switch (state->dialog.kind) {
     case APL_TUI_DIALOG_FORM: {
+        apl_tui_dialog *const dialog = &state->dialog;
+        const bool has_error = rows > 4 && dialog->validation[0] != '\0';
+        const char *guidance = dialog->message;
+        char validation_hint[48];
+        if (has_error) {
+            apl_tui_dialog_set_message_viewport(dialog, cols - 4, 1);
+            if (dialog->message_max_offset > 0) {
+                (void)snprintf(validation_hint, sizeof(validation_hint), "PgUp/Dn err %u/%u",
+                               dialog->message_offset + 1, dialog->message_max_offset + 1);
+                guidance = validation_hint;
+            }
+        }
+        draw_dialog_message_line(overlay, 2, cols, guidance);
         const apl_tui_dialog_field_range visible =
             apl_tui_dialog_form_viewport(&state->dialog, rows);
         for (unsigned index = visible.first; index < visible.end; ++index) {
@@ -775,9 +788,15 @@ static void draw_dialog(shell_state *const state)
                                     : (focused ? APL_TUI_ROLE_SELECTION : APL_TUI_ROLE_BODY));
             apl_tui_frame_draw_text(overlay, (int)row, 2, line);
         }
-        if (rows > 4 && state->dialog.validation[0] != '\0') {
+        if (has_error) {
+            const char *const text = apl_tui_dialog_visible_message(dialog);
+            size_t length = 0;
+            (void)apl_tui_dialog_message_row(dialog, text, &length);
+            char line[APL_TUI_DIALOG_VALIDATION_MAX];
+            memcpy(line, text, length);
+            line[length] = '\0';
             apl_tui_theme_apply(&state->theme, overlay, APL_TUI_ROLE_ERROR);
-            apl_tui_frame_draw_text(overlay, (int)rows - 3, 2, state->dialog.validation);
+            apl_tui_frame_draw_text(overlay, (int)rows - 3, 2, line);
         }
         apl_tui_theme_apply(&state->theme, overlay,
                             state->dialog.focus == state->dialog.field_count

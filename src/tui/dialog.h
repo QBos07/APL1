@@ -119,12 +119,12 @@ bool apl_tui_dialog_active(const apl_tui_dialog *dialog);
 /** Move focus/selection with wrap (clamped for confirmations). */
 void apl_tui_dialog_move_focus(apl_tui_dialog *dialog, int delta);
 
-/** Configure the display-row viewport for a literal or word-wrapped message. */
+/** Configure the display-row viewport for a dialog message or form validation error. */
 void apl_tui_dialog_set_message_viewport(apl_tui_dialog *dialog, unsigned width, unsigned rows);
 /** Get a display row's byte length and the start of the row after it. */
 const char *apl_tui_dialog_message_row(const apl_tui_dialog *dialog, const char *text,
                                        size_t *length);
-/** Scroll an information dialog by display rows (logical lines for legacy messages). */
+/** Scroll the message or form validation by display rows. */
 void apl_tui_dialog_scroll_message(apl_tui_dialog *dialog, int delta);
 const char *apl_tui_dialog_visible_message(const apl_tui_dialog *dialog);
 

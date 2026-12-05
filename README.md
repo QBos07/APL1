@@ -31,9 +31,9 @@ the **Quit** button exits the application. Reference records and money amounts
 are never seeded or generated.
 
 The [Phase 10 acceptance review](work-items/phase-10/10.9-mvp-acceptance-review.md)
-is complete. The MVP gate remains unmet: driver membership details need tighter
-team scoping, the overview needs recent activity, and History needs text search.
-Follow-up items are listed in [WORK_BREAKDOWN.md](WORK_BREAKDOWN.md).
+records the MVP verification. People shows memberships for the active team
+unless all teams are explicitly selected. Overview links recent changes to
+History, where `/` or `:history search` searches visible activity summaries.
 
 ## Build and test
 
@@ -137,8 +137,9 @@ creates no database file, and exits with the terminal-failure code.
 
 Use 80×24 or larger for comfortable reading. The 40×10 minimum uses a
 compact tab rail and scrolls form fields as focus moves; `Tab` and
-`Shift+Tab` move between fields and buttons. If the terminal is smaller,
-resize it to resume or press `q` to quit. Set `NO_COLOR=1` to disable the
+`Shift+Tab` move between fields and buttons. When a validation message spans
+pages, `Page Up` and `Page Down` read it without closing the form. If the
+terminal is smaller, resize it to resume or press `q` to quit. Set `NO_COLOR=1` to disable the
 color theme while keeping text and focus markers.
 
 ### Command-line options

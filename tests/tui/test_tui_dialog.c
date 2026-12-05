@@ -222,3 +222,24 @@ Test(tui_dialog, compact_form_keeps_focused_fields_and_buttons_clickable)
     cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 6, 2), 0);
     cr_assert_eq(apl_tui_dialog_control_at(&dialog, 8, 22, 6, 11), 1);
 }
+Test(tui_dialog, validation_pages_keep_the_draft_and_reset_on_new_errors)
+{
+    apl_tui_dialog dialog;
+    apl_tui_dialog_open_form(&dialog, "Create team", "Name is required.");
+    (void)apl_tui_dialog_add_field(&dialog, "Name", "Ferrari", true);
+    apl_tui_dialog_set_field_error(&dialog, 0, "A team named Ferrari already exists.");
+    apl_tui_dialog_set_message_viewport(&dialog, 18, 1);
+    cr_assert_eq(dialog.message_max_offset, 2);
+    apl_tui_dialog_scroll_message(&dialog, 2);
+    cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), "exists.");
+    apl_tui_dialog_scroll_message(&dialog, -2);
+    cr_assert_eq(dialog.message_offset, 0);
+    cr_assert_eq(dialog.focus, 0);
+    cr_assert_str_eq(dialog.fields[0].value, "Ferrari");
+
+    apl_tui_dialog_scroll_message(&dialog, 1);
+    apl_tui_dialog_set_field_error(&dialog, 0, "Use a new name.");
+    apl_tui_dialog_set_message_viewport(&dialog, 18, 1);
+    cr_assert_eq(dialog.message_max_offset, 0);
+    cr_assert_str_eq(apl_tui_dialog_visible_message(&dialog), "Use a new name.");
+}

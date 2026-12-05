@@ -22,6 +22,7 @@ Examples:
 
 import argparse
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -937,6 +938,27 @@ class Smoke:
             self.fail("opening the restored copy changed the source or backup")
         self.log("manual cold-file backup and restore passed with the original and backup intact")
 
+    def check_duplicate_team_validation(self) -> None:
+        self.send_keys("n")
+        self.wait_for_content("create team form", ("Create team", "> Name:", "[ Cancel ]"))
+        self.type_text("Ferrari")
+        self.send_keys("Return")
+        self.wait_for_content(
+            "duplicate team validation starts on page one",
+            ("PgUp/Dn err 1/", "Name: Ferrari", "[error]", "[ Save ]", "[ Cancel ]"),
+        )
+        page_count = re.search(r"PgUp/Dn err 1/(\d+)", self.visible_text())
+        if page_count is None:
+            self.fail("could not read validation page count")
+        last_page = int(page_count[1])
+        self.send_keys(*(["Next"] * (last_page - 1)))
+        self.wait_for_content(
+            "duplicate team validation reaches the full reason",
+            (f"PgUp/Dn err {last_page}/{last_page}", "exists", "Name: Ferrari", "[ Save ]", "[ Cancel ]"),
+        )
+        self.send_keys(*(["Prior"] * (last_page - 1)))
+        self.wait_for_content("validation returns to page one", ("PgUp/Dn err 1/", "Name: Ferrari"))
+
     def run_checks(self) -> None:
         self.start_display()
         self.start_xterm()
@@ -1576,15 +1598,11 @@ class Smoke:
         self.check_window_cleanup()
 
         monochrome_term = "xterm-mono" if self.supports_terminal("xterm-mono") else "xterm-256color"
-        self.start_xterm(geometry="120x24", term=monochrome_term, no_color=True)
+        self.start_xterm(term=monochrome_term, no_color=True)
         self.wait_for_content(
             "no-color team and selection cues", ("Overview", ">* Ferrari", "Team: Ferrari", ": commands"),
         )
-        self.send_keys("n")
-        self.wait_for_content("no-color create form", ("Create team", "> Name:", "[ Cancel ]"))
-        self.type_text("Ferrari")
-        self.send_keys("Return")
-        self.wait_for_content("no-color error cues", ("already exists", "Ferrari", "[error]"))
+        self.check_duplicate_team_validation()
         cancel_row, cancel_col = next(
             (row, line.index("[ Cancel ]") + 2)
             for row, line in enumerate(self.visible_text().splitlines()) if "[ Cancel ]" in line
@@ -1623,6 +1641,11 @@ class Smoke:
         if self.database_query("SELECT COUNT(*) FROM teams") != (3,):
             self.fail("resizing and cancelling the compact form created a team")
         self.log("the 40x10 form retained its draft after shrinking below the supported size")
+        self.check_duplicate_team_validation()
+        self.send_keys("Escape")
+        if self.database_query("SELECT COUNT(*) FROM teams") != (3,):
+            self.fail("reading and dismissing validation created a team")
+        self.log("validation is readable at 80x24 and 40x10 without losing form values")
 
         entries_before = self.database_query("SELECT COUNT(*) FROM ledger_entries")
         self.run_command("money expense")
