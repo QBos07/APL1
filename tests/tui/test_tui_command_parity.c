@@ -416,16 +416,24 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_DRIVER_PICKER);
     cr_assert_eq(state.dialog.option_count, 2);
     cancel_dialog(&state);
-    execute_shell_command(&state, "membership add --driver 1 --start 2026-02-01");
+    execute_shell_command(&state, "membership add --driver 1 --start 2026-02-01 --role Race");
     apl_membership foreign = {};
-    cr_assert_eq(apl_membership_service_create(&app, other.id, 1, "2026-03-01", "", "", "",
+    cr_assert_eq(apl_membership_service_create(&app, other.id, 1, "2026-03-01", "", "Reserve", "",
                                                &foreign, &error),
                  APL_OK);
+    execute_shell_command(&state, "driver show 1");
+    cr_assert_eq(state.membership_count, 1);
+    cr_assert_str_eq(state.memberships[0].role, "Race");
+    execute_shell_command(&state, "driver scope");
+    execute_shell_command(&state, "driver show 1");
+    cr_assert_eq(state.membership_count, 2);
+    cr_assert_eq(state.memberships[1].id, foreign.id);
     execute_shell_command(&state, "membership end --driver 1 --end 2026-04-01");
     cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_MEMBERSHIP_END);
     cr_assert_neq(state.dialog_record_id, foreign.id);
     cr_assert_str_eq(state.dialog.fields[1].value, "2026-04-01");
     cancel_dialog(&state);
+    execute_shell_command(&state, "driver list");
     execute_shell_command(&state, "driver search --text Duplicate");
     cr_assert_eq(state.driver_count, 1);
     execute_shell_command(&state, "driver edit 1 --short First");

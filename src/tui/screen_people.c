@@ -43,13 +43,37 @@ apl_status load_people(shell_state *const state, const int64_t preferred_id, apl
     return APL_OK;
 }
 
+static apl_status list_visible_memberships(const shell_state *const state, const int64_t driver_id,
+                                           apl_membership **const periods, size_t *const count,
+                                           apl_error *const error)
+{
+    const int64_t team_id = active_team_id(state);
+    if (!state->people_all_teams && team_id == 0) {
+        *periods = nullptr;
+        *count = 0;
+        return APL_OK;
+    }
+    const apl_status status =
+        apl_membership_service_list_for_driver(state->app, driver_id, periods, count, error);
+    if (status == APL_OK && !state->people_all_teams) {
+        size_t kept = 0;
+        for (size_t index = 0; index < *count; ++index) {
+            if ((*periods)[index].team_id == team_id) {
+                (*periods)[kept++] = (*periods)[index];
+            }
+        }
+        *count = kept;
+    }
+    return status;
+}
+
 apl_status load_driver_memberships(shell_state *const state, const int64_t driver_id,
                                    apl_error *const error)
 {
     apl_membership *memberships = nullptr;
     size_t count = 0;
     const apl_status status =
-        apl_membership_service_list_for_driver(state->app, driver_id, &memberships, &count, error);
+        list_visible_memberships(state, driver_id, &memberships, &count, error);
     if (status != APL_OK) {
         return status;
     }
@@ -134,11 +158,12 @@ bool perform_driver_create(shell_state *const state, const char *const name,
         set_status_from_error(state, "Cannot create driver", error);
         return false;
     }
-    state->driver_detail = created;
-    if (load_people(state, created.id, error) != APL_OK) {
+    if (load_driver_memberships(state, created.id, error) != APL_OK ||
+        load_people(state, created.id, error) != APL_OK) {
         show_error_dialog(state, error);
         return false;
     }
+    state->driver_detail = created;
     state->section = APL_TUI_SECTION_PEOPLE;
     state->screen = SHELL_SCREEN_PERSON_DETAIL;
     sync_status_context(state);
@@ -240,11 +265,11 @@ void open_person_detail(shell_state *const state, const apl_driver driver)
 {
     apl_error error;
     apl_error_init(&error);
-    state->driver_detail = driver;
     if (load_driver_memberships(state, driver.id, &error) != APL_OK) {
         show_error_dialog(state, &error);
         return;
     }
+    state->driver_detail = driver;
     state->section = APL_TUI_SECTION_PEOPLE;
     state->screen = SHELL_SCREEN_PERSON_DETAIL;
     sync_status_context(state);
@@ -362,8 +387,9 @@ void draw_people_list(shell_state *const state)
         apl_error error;
         apl_error_init(&error);
         bool has_current = false;
-        if (apl_membership_service_list_for_driver(state->app, driver->id, &memberships,
-                                                   &membership_count, &error) == APL_OK) {
+        const apl_status status =
+            list_visible_memberships(state, driver->id, &memberships, &membership_count, &error);
+        if (status == APL_OK) {
             for (size_t member = 0; member < membership_count; ++member) {
                 if (memberships[member].end_date[0] == '\0') {
                     has_current = true;
@@ -373,7 +399,8 @@ void draw_people_list(shell_state *const state)
             apl_membership_service_free_list(memberships);
         }
         const char *const membership_state =
-            has_current
+            status != APL_OK ? "membership unavailable"
+            : has_current
                 ? "current membership"
                 : (membership_count > 0 ? "historical memberships only" : "no team membership");
         char line[APL_REFERENCE_LABEL_MAX + APL_REFERENCE_SHORT_MAX + 96];
@@ -417,7 +444,9 @@ void draw_person_detail(shell_state *const state)
     row += (int)(note_rows > 0 ? note_rows : 1);
     ++row;
 
-    apl_tui_frame_draw_line(body, row++, "Team membership periods (newest start first):");
+    apl_tui_frame_draw_line(body, row++,
+                            state->people_all_teams ? "Memberships: all teams"
+                                                    : "Memberships: active team");
     if (state->membership_count == 0) {
         apl_tui_frame_draw_line(body, row++, "  No membership recorded. Press m to add one.");
     } else {

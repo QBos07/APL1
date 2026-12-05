@@ -347,7 +347,7 @@ Goal: verify the integrated product against the requirements before expanding sc
 
 **Result:** Review complete; MVP gate not met. The [acceptance review](work-items/phase-10/10.9-mvp-acceptance-review.md) records evidence and the remaining gaps in criteria 2 and 7:
 
-- [ ] [10.F1 Scope driver membership history to the selected team](work-items/phase-10/10.F1-scope-driver-membership-history.md).
+- [x] [10.F1 Scope driver membership history to the selected team](work-items/phase-10/10.F1-scope-driver-membership-history.md).
 - [ ] [10.F2 Show recent activity on the active-team overview](work-items/phase-10/10.F2-add-overview-recent-activity.md).
 - [ ] [10.F3 Search the activity timeline](work-items/phase-10/10.F3-search-the-activity-timeline.md).
 

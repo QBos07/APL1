@@ -763,6 +763,23 @@ class Smoke:
             "explicit all-teams comparison",
             ("All teams (* active)", "* Ferrari", "McLaren", "EUR 800.00", "GBP 123.00"),
         )
+        self.run_command("team switch McLaren")
+        self.run_command("membership add --driver 1 --start 2026-03-01 --role Reserve")
+        self.wait_for_content("McLaren driver detail", ("Memberships: active team", "role: Reserve"))
+        if "role: Race seat" in self.visible_text():
+            self.fail("McLaren driver detail showed the Ferrari membership")
+        self.run_command("team switch Ferrari")
+        self.run_command("driver list")
+        self.send_keys("Return")
+        self.wait_for_content("Ferrari driver detail", ("Memberships: active team", "role: Race seat"))
+        if "role: Reserve" in self.visible_text():
+            self.fail("Ferrari driver detail showed the McLaren membership")
+        self.run_command("driver scope")
+        self.run_command("driver show 1")
+        self.wait_for_content(
+            "explicit all-teams driver detail", ("Memberships: all teams", "role: Race seat", "role: Reserve"),
+        )
+        self.log("shared-driver membership details respect People scope")
         self.quit()
         self.check_exit_status()
         self.check_window_cleanup()

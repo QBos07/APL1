@@ -612,6 +612,12 @@ static const char *key_hint_actions(const shell_state *const state)
                                    : context_key_hint(state);
 }
 
+static const char *people_scope_prefix(const shell_state *const state)
+{
+    return state->screen == SHELL_SCREEN_PEOPLE_LIST && state->people_all_teams ? "All teams | "
+                                                                                : "";
+}
+
 static void format_key_hint_line(const shell_state *const state, char *const out,
                                  const size_t out_size)
 {
@@ -619,8 +625,8 @@ static void format_key_hint_line(const shell_state *const state, char *const out
         const bool people = state->screen == SHELL_SCREEN_PEOPLE_LIST;
         const char *const query = people ? state->people_search : state->team_search;
         const size_t count = people ? state->driver_count : state->team_count;
-        (void)snprintf(out, out_size, "%s | Search: %s | %zu results", key_hint_actions(state),
-                       query[0] ? query : "(none)", count);
+        (void)snprintf(out, out_size, "%s%s | Search: %s | %zu results", people_scope_prefix(state),
+                       key_hint_actions(state), query[0] ? query : "(none)", count);
         return;
     }
     (void)snprintf(out, out_size, "Keys: %s", key_hint_actions(state));
@@ -2134,7 +2140,9 @@ static bool handle_key_hint_mouse(shell_state *const state, const apl_tui_layout
     if (input->id != NCKEY_BUTTON1 || input->y != (int)(layout->body.y + layout->body.rows - 1)) {
         return false;
     }
-    const unsigned prefix_width = has_search_hints(state) ? 0 : sizeof("Keys: ") - 1;
+    const unsigned prefix_width = has_search_hints(state)
+                                      ? (unsigned)strlen(people_scope_prefix(state))
+                                      : sizeof("Keys: ") - 1;
     const unsigned body_column = (unsigned)(input->x - (int)layout->body.x);
     if (body_column < prefix_width) {
         return true;
