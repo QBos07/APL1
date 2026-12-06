@@ -1,5 +1,20 @@
 #include "tui/shell_internal.h"
 
+#include "core/text.h"
+
+void format_active_car_label(const shell_state *const state, const int64_t car_id, char *const out,
+                             const size_t out_size)
+{
+    if (car_id <= 0) {
+        apl_text_copy(out, out_size, "");
+        return;
+    }
+    apl_car car = {};
+    const apl_status status =
+        apl_car_service_get(state->app, active_team_id(state), car_id, &car, nullptr);
+    apl_text_copy(out, out_size, status == APL_OK ? car.label : "(unknown car)");
+}
+
 void set_status_level(shell_state *const state, const apl_tui_status_level level,
                       const char *const format, va_list args)
 {

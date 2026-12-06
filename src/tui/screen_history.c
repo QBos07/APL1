@@ -120,8 +120,6 @@ apl_status load_history(shell_state *const state, apl_error *const error)
             (state->history_date_preset == 1) ? 7 : ((state->history_date_preset == 2) ? 30 : 365);
         apl_reference_date_today_minus_days(days, filter.from_date, sizeof(filter.from_date));
     }
-    state->history_filter = filter;
-
     apl_activity_event *events = nullptr;
     size_t count = 0;
     apl_status status = APL_OK;

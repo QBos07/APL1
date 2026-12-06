@@ -3,10 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static void copy_text(char *const out, const size_t out_size, const char *const text)
-{
-    (void)snprintf(out, out_size, "%s", (text != nullptr) ? text : "");
-}
+#include "core/text.h"
 
 static void season_label(const shell_state *const state, const int64_t season_id, char *const out,
                          const size_t out_size)
@@ -16,31 +13,9 @@ static void season_label(const shell_state *const state, const int64_t season_id
         return;
     }
     apl_season season = {};
-    apl_error error;
-    apl_error_init(&error);
-    if (apl_season_service_get(state->app, active_team_id(state), season_id, &season, &error) ==
-        APL_OK) {
-        copy_text(out, out_size, season.label);
-    } else {
-        copy_text(out, out_size, "(unknown season)");
-    }
-}
-
-static void car_label(const shell_state *const state, const int64_t car_id, char *const out,
-                      const size_t out_size)
-{
-    out[0] = '\0';
-    if (car_id <= 0) {
-        return;
-    }
-    apl_car car = {};
-    apl_error error;
-    apl_error_init(&error);
-    if (apl_car_service_get(state->app, active_team_id(state), car_id, &car, &error) == APL_OK) {
-        copy_text(out, out_size, car.label);
-    } else {
-        copy_text(out, out_size, "(unknown car)");
-    }
+    const apl_status status =
+        apl_season_service_get(state->app, active_team_id(state), season_id, &season, nullptr);
+    apl_text_copy(out, out_size, status == APL_OK ? season.label : "(unknown season)");
 }
 
 size_t find_project_index(const shell_state *const state, const int64_t id)
@@ -68,9 +43,10 @@ apl_status load_projects(shell_state *const state, const int64_t preferred_id,
         apl_project_filter filter = {.team_id = team_id,
                                      .include_archived = state->include_archived_projects,
                                      .season_id = state->project_season_filter};
-        copy_text(filter.status_key, sizeof(filter.status_key), state->project_status_filter);
-        copy_text(filter.category_key, sizeof(filter.category_key), state->project_category_filter);
-        copy_text(filter.search, sizeof(filter.search), state->project_search);
+        apl_text_copy(filter.status_key, sizeof(filter.status_key), state->project_status_filter);
+        apl_text_copy(filter.category_key, sizeof(filter.category_key),
+                      state->project_category_filter);
+        apl_text_copy(filter.search, sizeof(filter.search), state->project_search);
         status = apl_project_service_list(state->app, &filter, &projects, &count, error);
     }
     if (status != APL_OK) {
@@ -164,9 +140,9 @@ static void project_filter_status_text(const shell_state *const state, char *con
                                        const size_t out_size)
 {
     if (state->project_status_filter[0] == '\0') {
-        copy_text(out, out_size, "any");
+        apl_text_copy(out, out_size, "any");
     } else {
-        copy_text(out, out_size, state->project_status_filter);
+        apl_text_copy(out, out_size, state->project_status_filter);
     }
 }
 
@@ -288,7 +264,7 @@ void draw_project_detail(shell_state *const state)
     char season[APL_REFERENCE_LABEL_MAX];
     char car[APL_REFERENCE_LABEL_MAX];
     season_label(state, project->season_id, season, sizeof(season));
-    car_label(state, project->car_id, car, sizeof(car));
+    format_active_car_label(state, project->car_id, car, sizeof(car));
     (void)snprintf(line, sizeof(line), "Season: %s", season[0] != '\0' ? season : "not linked");
     apl_tui_frame_draw_line(body, row++, line);
     (void)snprintf(line, sizeof(line), "Car: %s", car[0] != '\0' ? car : "not linked");
@@ -682,7 +658,7 @@ void open_project_dialog(shell_state *const state, const bool edit)
     char car[APL_REFERENCE_LABEL_MAX] = "";
     if (project != nullptr) {
         season_label(state, project->season_id, season, sizeof(season));
-        car_label(state, project->car_id, car, sizeof(car));
+        format_active_car_label(state, project->car_id, car, sizeof(car));
     }
     open_project_form(
         state, edit, project != nullptr ? project->title : "",

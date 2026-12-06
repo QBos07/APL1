@@ -1,10 +1,8 @@
 #include <sqlite3.h>
 #include <stdio.h>
-#include <string.h>
 
 #include <criterion/criterion.h>
 
-#include "db/car_repository.h"
 #include "db/part_type_repository.h"
 #include "db/part_unit_repository.h"
 #include "db/team_repository.h"

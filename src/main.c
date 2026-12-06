@@ -19,11 +19,11 @@ int main(const int argc, char *const *const argv)
     apl_error_init(&error);
 
     apl_app_args args = {};
-    apl_status status = apl_app_args_parse(argc, argv, &args, &error);
-    if (status != APL_OK) {
+    const apl_status parse_status = apl_app_args_parse(argc, argv, &args, &error);
+    if (parse_status != APL_OK) {
         (void)fprintf(stderr, "apl1: %s\n", apl_error_message(&error));
         apl_app_args_print_usage(stderr, "apl1");
-        return (int)apl_exit_code_for_status(status);
+        return (int)apl_exit_code_for_status(parse_status);
     }
 
     /* Help is terminal-free and must not create or open a database. */
@@ -35,28 +35,27 @@ int main(const int argc, char *const *const argv)
     /* TUI first: a launch without a usable interactive terminal must fail
      * cleanly before any database file is created. */
     apl_tui tui = {};
-    status = apl_tui_start(&tui, &error);
-    if (status != APL_OK) {
+    const apl_status terminal_status = apl_tui_start(&tui, &error);
+    if (terminal_status != APL_OK) {
         (void)fprintf(stderr, "apl1: %s\n", apl_error_message(&error));
-        return (int)apl_exit_code_for_status(status);
+        return (int)apl_exit_code_for_status(terminal_status);
     }
 
     const apl_app_config config = {.database_path = args.database_path};
     apl_app app = {};
-    status = apl_app_start(&app, &config, &error);
-    if (status != APL_OK) {
+    const apl_status app_status = apl_app_start(&app, &config, &error);
+    if (app_status != APL_OK) {
         apl_tui_stop(&tui);
         (void)fprintf(stderr, "apl1: %s\n", apl_error_message(&error));
-        return (int)apl_exit_code_for_status(status);
+        return (int)apl_exit_code_for_status(app_status);
     }
 
-    status = apl_tui_shell_run(&tui, &app, &error);
+    const apl_status status = apl_tui_shell_run(&tui, &app, &error);
     apl_app_stop(&app);
     apl_tui_stop(&tui);
 
     if (status != APL_OK) {
         (void)fprintf(stderr, "apl1: %s\n", apl_error_message(&error));
-        return (int)apl_exit_code_for_status(status);
     }
     return (int)apl_exit_code_for_status(status);
 }

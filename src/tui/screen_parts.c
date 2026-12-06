@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "core/text.h"
 #include "domain/part.h"
 
 /* Parts window (work items 6.8-6.12).
@@ -15,11 +16,6 @@
  * and the atomic replacement use the shared lifecycle service. Filters narrow
  * the register and history; every create/edit/archive uses the part type/unit
  * use cases. */
-
-static void copy_text(char *const out, const size_t out_size, const char *const text)
-{
-    (void)snprintf(out, out_size, "%s", (text != nullptr) ? text : "");
-}
 
 static bool text_contains_ci(const char *const text, const char *const needle)
 {
@@ -64,27 +60,10 @@ static void clear_parts_filters(shell_state *const state, apl_error *const error
     }
 }
 
-static void car_label(const shell_state *const state, const int64_t car_id, char *const out,
-                      const size_t out_size)
-{
-    out[0] = '\0';
-    if (car_id <= 0) {
-        return;
-    }
-    apl_car car = {};
-    apl_error error;
-    apl_error_init(&error);
-    if (apl_car_service_get(state->app, active_team_id(state), car_id, &car, &error) == APL_OK) {
-        copy_text(out, out_size, car.label);
-    } else {
-        copy_text(out, out_size, "(unknown car)");
-    }
-}
-
 bool reload_parts_with_filters(shell_state *const state, apl_error *const error)
 {
     char car[APL_REFERENCE_LABEL_MAX];
-    car_label(state, state->parts_car_filter, car, sizeof(car));
+    format_active_car_label(state, state->parts_car_filter, car, sizeof(car));
     return apply_parts_filter(state, state->parts_action_filter, car, state->parts_position_filter,
                               state->parts_from_date, state->parts_to_date, state->parts_search,
                               state->parts_type_filter, error);
@@ -104,7 +83,7 @@ static void type_label(const shell_state *const state, const int64_t type_id, ch
         APL_OK) {
         (void)snprintf(out, out_size, "%s / %s", type.name, type.category);
     } else {
-        copy_text(out, out_size, "(unknown type)");
+        apl_text_copy(out, out_size, "(unknown type)");
     }
 }
 
@@ -181,8 +160,8 @@ apl_status load_part_types(shell_state *const state, const int64_t preferred_id,
             .team_id = team_id,
             .include_archived = state->include_archived_part_types,
         };
-        copy_text(filter.category_key, sizeof(filter.category_key),
-                  state->part_type_category_filter);
+        apl_text_copy(filter.category_key, sizeof(filter.category_key),
+                      state->part_type_category_filter);
         status = apl_part_type_service_list(state->app, &filter, &types, &count, error);
     }
     if (status != APL_OK) {
@@ -398,7 +377,7 @@ void draw_parts_fitment(shell_state *const state)
         const bool focused = index == state->list.selected;
         char car[APL_REFERENCE_LABEL_MAX];
         char type[128];
-        car_label(state, row->car_id, car, sizeof(car));
+        format_active_car_label(state, row->car_id, car, sizeof(car));
         char line[512];
         if (row->unit_id > 0) {
             type_label(state, row->type_id, type, sizeof(type));
@@ -533,7 +512,7 @@ void draw_part_unit_detail(shell_state *const state)
         unit->notes[0] != '\0' ? unit->notes : "not recorded");
     if (state->part_unit_is_fitted) {
         char car[APL_REFERENCE_LABEL_MAX];
-        car_label(state, state->part_unit_fitment.car_id, car, sizeof(car));
+        format_active_car_label(state, state->part_unit_fitment.car_id, car, sizeof(car));
         (void)snprintf(line, sizeof(line), "Current fitment: %s at %s / %s",
                        car[0] != '\0' ? car : "(unknown car)",
                        state->part_unit_fitment.position[0] != '\0'
@@ -580,7 +559,7 @@ void draw_part_unit_detail(shell_state *const state)
             if ((entry->event.car_id > 0 || entry->event.position[0] != '\0') &&
                 row < (int)rows - 1) {
                 char car[APL_REFERENCE_LABEL_MAX];
-                car_label(state, entry->event.car_id, car, sizeof(car));
+                format_active_car_label(state, entry->event.car_id, car, sizeof(car));
                 (void)snprintf(line, sizeof(line), "      Car: %s  Position: %s",
                                car[0] != '\0' ? car : "not recorded",
                                entry->event.position[0] != '\0' ? entry->event.position
@@ -1023,7 +1002,7 @@ void build_parts_filter_bar(const shell_state *const state, char *const out, con
                    state->parts_action_filter[0] != '\0' ? state->parts_action_filter : "any");
     append_filter_button(out, out_size, &cursor, starts, ends, 0, label);
     char car[APL_REFERENCE_LABEL_MAX];
-    car_label(state, state->parts_car_filter, car, sizeof(car));
+    format_active_car_label(state, state->parts_car_filter, car, sizeof(car));
     (void)snprintf(label, sizeof(label), "Car:%s", state->parts_car_filter > 0 ? car : "any");
     append_filter_button(out, out_size, &cursor, starts, ends, 1, label);
     (void)snprintf(label, sizeof(label), "Position:%s",
@@ -1050,7 +1029,7 @@ void open_parts_filter_dialog(shell_state *const state)
     (void)apl_tui_dialog_add_field(&state->dialog, "Action (optional)", state->parts_action_filter,
                                    false);
     char car[APL_REFERENCE_LABEL_MAX];
-    car_label(state, state->parts_car_filter, car, sizeof(car));
+    format_active_car_label(state, state->parts_car_filter, car, sizeof(car));
     (void)apl_tui_dialog_add_field(&state->dialog, "Car label (optional)", car, false);
     (void)apl_tui_dialog_add_field(&state->dialog, "Position (optional)",
                                    state->parts_position_filter, false);
@@ -1140,14 +1119,14 @@ bool apply_parts_filter(shell_state *const state, const char *const action, cons
                                             state->list.selected < state->fitment_count
                                         ? state->fitment_rows[state->list.selected].unit_id
                                         : 0;
-    copy_text(state->parts_action_filter, sizeof(state->parts_action_filter), action_label);
+    apl_text_copy(state->parts_action_filter, sizeof(state->parts_action_filter), action_label);
     state->parts_car_filter = car_id;
-    copy_text(state->parts_position_filter, sizeof(state->parts_position_filter),
-              normalized_position);
-    copy_text(state->parts_from_date, sizeof(state->parts_from_date), from);
-    copy_text(state->parts_to_date, sizeof(state->parts_to_date), to);
-    copy_text(state->parts_search, sizeof(state->parts_search), text);
-    copy_text(state->parts_type_filter, sizeof(state->parts_type_filter), type_text);
+    apl_text_copy(state->parts_position_filter, sizeof(state->parts_position_filter),
+                  normalized_position);
+    apl_text_copy(state->parts_from_date, sizeof(state->parts_from_date), from);
+    apl_text_copy(state->parts_to_date, sizeof(state->parts_to_date), to);
+    apl_text_copy(state->parts_search, sizeof(state->parts_search), text);
+    apl_text_copy(state->parts_type_filter, sizeof(state->parts_type_filter), type_text);
 
     if (load_part_units(state, 0, error) != APL_OK) {
         show_error_dialog(state, error);
@@ -1163,8 +1142,8 @@ bool apply_parts_filter(shell_state *const state, const char *const action, cons
             .car_id = car_id,
             .action = lifecycle_action,
         };
-        copy_text(filter.from_date, sizeof(filter.from_date), from);
-        copy_text(filter.to_date, sizeof(filter.to_date), to);
+        apl_text_copy(filter.from_date, sizeof(filter.from_date), from);
+        apl_text_copy(filter.to_date, sizeof(filter.to_date), to);
         status = apl_lifecycle_service_list(state->app, &filter, &events, &event_count, error);
         if (status != APL_OK) {
             show_error_dialog(state, error);

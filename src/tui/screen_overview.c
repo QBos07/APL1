@@ -111,25 +111,30 @@ void load_active_overview(shell_state *const state)
     }
 
     apl_driver *drivers = nullptr;
-    size_t count = 0;
-    const size_t size = sizeof(state->overview_values[0]);
-    apl_status status =
-        apl_driver_service_list_for_team(state->app, team_id, false, &drivers, &count, nullptr);
-    format_count(state->overview_values[OVERVIEW_PEOPLE], size, status, count, "driver", "drivers");
+    size_t driver_count = 0;
+    constexpr size_t size = sizeof(state->overview_values[0]);
+    const apl_status driver_status = apl_driver_service_list_for_team(
+        state->app, team_id, false, &drivers, &driver_count, nullptr);
+    format_count(state->overview_values[OVERVIEW_PEOPLE], size, driver_status, driver_count,
+                 "driver", "drivers");
     apl_driver_service_free_list(drivers);
 
     load_season_overview(state, team_id, state->overview_values[OVERVIEW_SEASONS], size);
     load_money_overview(state->app, &state->active_team, "Set currency",
                         state->overview_values[OVERVIEW_MONEY], size);
 
-    status = count_overview_projects(state->app, team_id, &count);
-    format_count(state->overview_values[OVERVIEW_DEVELOPMENT], size, status, count, "project",
-                 "projects");
+    size_t project_count = 0;
+    const apl_status project_status = count_overview_projects(state->app, team_id, &project_count);
+    format_count(state->overview_values[OVERVIEW_DEVELOPMENT], size, project_status, project_count,
+                 "project", "projects");
 
     apl_part_unit *units = nullptr;
     const apl_part_unit_filter unit_filter = {.team_id = team_id};
-    status = apl_part_unit_service_list(state->app, &unit_filter, &units, &count, nullptr);
-    format_count(state->overview_values[OVERVIEW_PARTS], size, status, count, "unit", "units");
+    size_t unit_count = 0;
+    const apl_status unit_status =
+        apl_part_unit_service_list(state->app, &unit_filter, &units, &unit_count, nullptr);
+    format_count(state->overview_values[OVERVIEW_PARTS], size, unit_status, unit_count, "unit",
+                 "units");
     apl_part_unit_service_free_list(units);
 
     load_event_overview(state->app, team_id, state->overview_values[OVERVIEW_EVENTS], size);
@@ -140,15 +145,16 @@ void load_active_overview(shell_state *const state)
         .limit = (int)APL_COUNT_OF(state->overview_activity),
     };
     apl_activity_event *recent = nullptr;
-    count = 0;
-    status = apl_activity_service_list(state->app, &filter, &recent, &count, nullptr);
-    state->overview_activity_unavailable = status != APL_OK;
-    state->overview_activity_count = count;
-    if (count > 0) {
-        memcpy(state->overview_activity, recent, count * sizeof(*recent));
+    size_t recent_count = 0;
+    const apl_status activity_status =
+        apl_activity_service_list(state->app, &filter, &recent, &recent_count, nullptr);
+    state->overview_activity_unavailable = activity_status != APL_OK;
+    state->overview_activity_count = recent_count;
+    if (recent_count > 0) {
+        memcpy(state->overview_activity, recent, recent_count * sizeof(*recent));
     }
     apl_activity_service_free_events(recent);
-    apl_tui_list_set_count(&state->list, OVERVIEW_ROW_COUNT + 1 + count);
+    apl_tui_list_set_count(&state->list, OVERVIEW_ROW_COUNT + 1 + recent_count);
 }
 
 static const char *const OVERVIEW_LABELS[OVERVIEW_ROW_COUNT] = {

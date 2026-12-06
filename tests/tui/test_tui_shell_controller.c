@@ -594,18 +594,19 @@ Test(shell_controller, history_team_navigation_restores_filters_and_selection)
     apl_tui_dialog_set_field_value(&state.dialog, 1, "2099-12-31");
     handle_dialog_input(&state, &enter);
     cr_assert_not(apl_tui_dialog_active(&state.dialog));
-    cr_assert_str_eq(state.history_filter.from_date, "2000-01-01");
-    cr_assert_str_eq(state.history_filter.to_date, "2099-12-31");
-    cr_assert_str_eq(state.history_filter.entity_type, "team");
-    cr_assert_eq(state.history_filter.team_id, team.id);
+    cr_assert_str_eq(state.history_from_date, "2000-01-01");
+    cr_assert_str_eq(state.history_to_date, "2099-12-31");
+    cr_assert_eq(state.event_count, 1);
+    cr_assert_str_eq(state.events[0].entity_type, "team");
+    cr_assert_eq(state.events[0].team_id, team.id);
     cr_assert_eq(open_history_record(&state, &state.events[state.list.selected], &error), APL_OK);
     cr_assert_eq(state.screen, SHELL_SCREEN_TEAM_DETAIL);
     cr_assert_eq(state.detail.id, team.id);
     handle_detail_input(&state, NCKEY_ESC);
     cr_assert_eq(state.screen, SHELL_SCREEN_HISTORY_LIST);
     cr_assert_eq(state.history_entity_filter, 1);
-    cr_assert_str_eq(state.history_filter.from_date, "2000-01-01");
-    cr_assert_str_eq(state.history_filter.to_date, "2099-12-31");
+    cr_assert_str_eq(state.history_from_date, "2000-01-01");
+    cr_assert_str_eq(state.history_to_date, "2099-12-31");
     cr_assert_eq(state.events[state.list.selected].id, selected_id);
     cr_assert_not(state.history_return_pending);
 

@@ -22,13 +22,13 @@ static apl_status start_database(apl_db_connection *const db, const apl_app_conf
             return APL_ERR_INVALID_ARGUMENT;
         }
     } else {
-        apl_status status = apl_db_resolve_path(nullptr, path, sizeof(path), error);
-        if (status != APL_OK) {
-            return status;
+        const apl_status path_status = apl_db_resolve_path(nullptr, path, sizeof(path), error);
+        if (path_status != APL_OK) {
+            return path_status;
         }
-        status = apl_db_ensure_parent_directory(path, error);
-        if (status != APL_OK) {
-            return status;
+        const apl_status directory_status = apl_db_ensure_parent_directory(path, error);
+        if (directory_status != APL_OK) {
+            return directory_status;
         }
     }
 

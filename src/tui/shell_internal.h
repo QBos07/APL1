@@ -232,7 +232,6 @@ typedef struct shell_state {
     bool overview_teams_unavailable;
     apl_tui_list section_lists[APL_TUI_SECTION_COUNT];
     apl_tui_list tabs;
-    apl_activity_filter history_filter;
     apl_tui_frame frame;
     int64_t dialog_choice_ids[APL_TUI_DIALOG_OPTIONS_MAX];
     apl_team active_team;
@@ -397,6 +396,7 @@ apl_status open_history_record(shell_state *state, const apl_activity_event *eve
 void switch_section(shell_state *state, bool forward);
 void shell_save_view_state(shell_state *state, apl_tui_section section);
 void shell_restore_view_state(shell_state *state, apl_tui_section section);
+void format_active_car_label(const shell_state *state, int64_t car_id, char *out, size_t out_size);
 void set_status_level(shell_state *state, apl_tui_status_level level, const char *format,
                       va_list args);
 [[gnu::format(printf, 2, 3)]] void set_status(shell_state *state, const char *format, ...);

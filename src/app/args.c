@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-static const char *const APL_APP_USAGE_DATABASE_OPTION = "--database";
+static constexpr char APL_APP_USAGE_DATABASE_OPTION[] = "--database";
 
 apl_status apl_app_args_parse(const int argc, char *const *const argv, apl_app_args *const out,
                               apl_error *const error)
@@ -36,8 +36,8 @@ apl_status apl_app_args_parse(const int argc, char *const *const argv, apl_app_a
             continue;
         }
 
-        static const char *const database_prefix = "--database=";
-        const size_t prefix_length = strlen(database_prefix);
+        static constexpr char database_prefix[] = "--database=";
+        constexpr size_t prefix_length = sizeof(database_prefix) - 1;
         if (strncmp(argument, database_prefix, prefix_length) == 0) {
             const char *const value = argument + prefix_length;
             if (value[0] == '\0') {

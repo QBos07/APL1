@@ -10,7 +10,6 @@
 #include "app/part_unit_service.h"
 #include "app/team_service.h"
 #include "db/activity_repository.h"
-#include "db/lifecycle_repository.h"
 #include "domain/part.h"
 #include "test_support.h"
 
