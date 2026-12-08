@@ -64,21 +64,28 @@ typedef struct apl_tui_dialog {
     apl_tui_dialog_kind kind;
     char title[APL_TUI_DIALOG_TITLE_MAX];
     char message[APL_TUI_DIALOG_MESSAGE_MAX];
-    char validation[APL_TUI_DIALOG_VALIDATION_MAX];
     /** Confirm: 0 Cancel/OK, 1 Confirm. Form: field or Save/Cancel control.
      *  Choice: selected option index. */
     unsigned focus;
-    unsigned field_count;
-    apl_tui_dialog_field fields[APL_TUI_DIALOG_FIELDS_MAX];
-    unsigned option_count;
-    unsigned option_offset;
-    unsigned viewport_rows;
     unsigned message_offset;
     apl_tui_message_wrap message_wrap;
     unsigned message_width;
     unsigned message_rows;
     unsigned message_max_offset;
-    apl_tui_dialog_option options[APL_TUI_DIALOG_OPTIONS_MAX];
+    /* Only FORM and CHOICE have a payload, selected by kind. */
+    union {
+        struct {
+            unsigned field_count;
+            char validation[APL_TUI_DIALOG_VALIDATION_MAX];
+            apl_tui_dialog_field fields[APL_TUI_DIALOG_FIELDS_MAX];
+        } form;
+        struct {
+            unsigned option_count;
+            unsigned option_offset;
+            unsigned viewport_rows;
+            apl_tui_dialog_option options[APL_TUI_DIALOG_OPTIONS_MAX];
+        } choice;
+    };
 } apl_tui_dialog;
 
 /** Reset to no dialog. */

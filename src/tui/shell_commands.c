@@ -243,12 +243,12 @@ void apply_command_form(shell_state *const state, const apl_tui_command_parse_re
         return;
     }
     const apl_tui_command_spec *const spec = parsed->spec;
-    if (spec->option_count > state->dialog.field_count) {
+    if (spec->option_count > state->dialog.form.field_count) {
         show_info_dialog(state, "Command error", "Command options do not match the form.");
         return;
     }
     bool complete = true;
-    for (unsigned index = 0; index < state->dialog.field_count; ++index) {
+    for (unsigned index = 0; index < state->dialog.form.field_count; ++index) {
         const char *const value =
             index < spec->option_count
                 ? apl_tui_command_option_value(&parsed->request, spec->option_names[index])
@@ -256,14 +256,14 @@ void apply_command_form(shell_state *const state, const apl_tui_command_parse_re
         if (value != nullptr) {
             apl_tui_dialog_set_field_value(&state->dialog, index, value);
         }
-        const apl_tui_dialog_field *const field = &state->dialog.fields[index];
+        const apl_tui_dialog_field *const field = &state->dialog.form.fields[index];
         if (field->required && field->value[0] == '\0') {
             complete = false;
         }
     }
     if (complete) {
         const ncinput submit = {.id = NCKEY_ENTER};
-        state->dialog.focus = state->dialog.field_count;
+        state->dialog.focus = state->dialog.form.field_count;
         handle_dialog_input(state, &submit);
     }
 }

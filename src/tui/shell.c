@@ -753,7 +753,7 @@ static void draw_dialog(shell_state *const state)
     switch (state->dialog.kind) {
     case APL_TUI_DIALOG_FORM: {
         apl_tui_dialog *const dialog = &state->dialog;
-        const bool has_error = rows > 4 && dialog->validation[0] != '\0';
+        const bool has_error = rows > 4 && dialog->form.validation[0] != '\0';
         const char *guidance = dialog->message;
         char validation_hint[48];
         if (has_error) {
@@ -769,7 +769,7 @@ static void draw_dialog(shell_state *const state)
             apl_tui_dialog_form_viewport(&state->dialog, rows);
         for (unsigned index = visible.first; index < visible.end; ++index) {
             const unsigned row = APL_TUI_DIALOG_CONTENT_ROW + index - visible.first;
-            const apl_tui_dialog_field *const field = &state->dialog.fields[index];
+            const apl_tui_dialog_field *const field = &state->dialog.form.fields[index];
             const bool focused = state->dialog.focus == index;
             size_t label_size = strlen(field->label);
             if (compact_buttons) {
@@ -799,12 +799,12 @@ static void draw_dialog(shell_state *const state)
             apl_tui_frame_draw_text(overlay, (int)rows - 3, 2, line);
         }
         apl_tui_theme_apply(&state->theme, overlay,
-                            state->dialog.focus == state->dialog.field_count
+                            state->dialog.focus == state->dialog.form.field_count
                                 ? APL_TUI_ROLE_SELECTION
                                 : APL_TUI_ROLE_DIALOG);
         apl_tui_frame_draw_text(overlay, button_row, 2, "[ Save ]");
         apl_tui_theme_apply(&state->theme, overlay,
-                            state->dialog.focus == state->dialog.field_count + 1
+                            state->dialog.focus == state->dialog.form.field_count + 1
                                 ? APL_TUI_ROLE_SELECTION
                                 : APL_TUI_ROLE_DIALOG);
         apl_tui_frame_draw_text(overlay, button_row,
@@ -816,7 +816,7 @@ static void draw_dialog(shell_state *const state)
         const unsigned visible = apl_tui_dialog_visible_options(&state->dialog, rows);
         apl_tui_dialog_set_viewport_rows(&state->dialog, visible);
         for (unsigned offset = 0; offset < visible; ++offset) {
-            const unsigned index = state->dialog.option_offset + offset;
+            const unsigned index = state->dialog.choice.option_offset + offset;
             const apl_tui_dialog_option *const option =
                 apl_tui_dialog_option_at(&state->dialog, index);
             if (option == nullptr) {
@@ -1078,13 +1078,17 @@ static void close_command_line(shell_state *const state)
     apl_tui_focus_pop(&state->focus);
 }
 
-static void copy_pending_membership_values(shell_state *const state,
-                                           const apl_tui_action *const action)
+static void copy_pending_membership_add(shell_state *const state,
+                                        const apl_tui_action *const action)
 {
-    (void)snprintf(state->pending_start, sizeof(state->pending_start), "%s", action->start);
-    (void)snprintf(state->pending_end, sizeof(state->pending_end), "%s", action->end);
-    (void)snprintf(state->pending_role, sizeof(state->pending_role), "%s", action->role);
-    (void)snprintf(state->pending_notes, sizeof(state->pending_notes), "%s", action->notes);
+    (void)snprintf(state->pending_start, sizeof(state->pending_start), "%s",
+                   action->membership_add.start);
+    (void)snprintf(state->pending_end, sizeof(state->pending_end), "%s",
+                   action->membership_add.end);
+    (void)snprintf(state->pending_role, sizeof(state->pending_role), "%s",
+                   action->membership_add.role);
+    (void)snprintf(state->pending_notes, sizeof(state->pending_notes), "%s",
+                   action->membership_add.notes);
 }
 
 static bool command_open_membership_end(shell_state *const state, const int64_t driver_id,
@@ -1156,7 +1160,7 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
         const int64_t driver_id = drivers[chosen].id;
         apl_driver_service_free_list(drivers);
         if (mode == 1 || mode == 3) {
-            copy_pending_membership_values(state, action);
+            copy_pending_membership_add(state, action);
             if (mode == 1) {
                 open_membership_add_dialog(state, driver_id, state->pending_start,
                                            state->pending_end, state->pending_role,
@@ -1165,14 +1169,15 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
             }
             state->dialog_driver_id = driver_id;
             state->section = APL_TUI_SECTION_PEOPLE;
-            if (!perform_membership_add(state, action->start, action->end, action->role,
-                                        action->notes, error)) {
+            if (!perform_membership_add(state, action->membership_add.start,
+                                        action->membership_add.end, action->membership_add.role,
+                                        action->membership_add.notes, error)) {
                 return false;
             }
             return true;
         }
         if (mode == 2 || mode == 4) {
-            return command_open_membership_end(state, driver_id, action->end, error);
+            return command_open_membership_end(state, driver_id, action->membership_end.end, error);
         }
         apl_driver driver = {};
         if (apl_driver_service_get(state->app, driver_id, &driver, error) != APL_OK) {
@@ -1192,7 +1197,12 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
                 drivers[candidate_count++] = drivers[index];
             }
         }
-        copy_pending_membership_values(state, action);
+        if (mode == 1 || mode == 3) {
+            copy_pending_membership_add(state, action);
+        } else if (mode == 2 || mode == 4) {
+            (void)snprintf(state->pending_end, sizeof(state->pending_end), "%s",
+                           action->membership_end.end);
+        }
         open_driver_choice(state, drivers, candidate_count,
                            (mode == 3)   ? 1
                            : (mode == 4) ? 2
@@ -1217,7 +1227,7 @@ static void activate_season(shell_state *const state, const apl_season season)
 void finish_season_picker(shell_state *const state, const apl_tui_dialog_result result)
 {
     const unsigned selected = apl_tui_dialog_selected_option(&state->dialog);
-    if (result == APL_TUI_DIALOG_DISMISSED || selected >= state->dialog.option_count) {
+    if (result == APL_TUI_DIALOG_DISMISSED || selected == UINT_MAX) {
         close_shell_dialog(state);
         set_status(state, "Season selection cancelled.");
         return;
@@ -1449,7 +1459,7 @@ void execute_shell_command(shell_state *const state, const char *const line)
         open_create_form(state);
         return;
     case APL_TUI_ACTION_CREATE_TEAM_DIRECT:
-        if (!perform_create(state, action.value, action.notes, &error)) {
+        if (!perform_create(state, action.team_create.name, action.team_create.notes, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1460,14 +1470,14 @@ void execute_shell_command(shell_state *const state, const char *const line)
             show_error_dialog(state, &error);
             return;
         }
-        bool numeric = action.value[0] != '\0';
-        for (const char *cursor = action.value; *cursor != '\0'; ++cursor) {
+        bool numeric = action.target[0] != '\0';
+        for (const char *cursor = action.target; *cursor != '\0'; ++cursor) {
             if (*cursor < '0' || *cursor > '9') {
                 numeric = false;
                 break;
             }
         }
-        const int64_t target_id = numeric ? strtoll(action.value, nullptr, 10) : 0;
+        const int64_t target_id = numeric ? strtoll(action.target, nullptr, 10) : 0;
 
         apl_team chosen = {};
         bool found = false;
@@ -1478,12 +1488,12 @@ void execute_shell_command(shell_state *const state, const char *const line)
                 found = true;
                 break;
             }
-            if (!numeric && apl_tui_text_equal_ci(teams[index].name, action.value)) {
+            if (!numeric && apl_tui_text_equal_ci(teams[index].name, action.target)) {
                 chosen = teams[index];
                 found = true;
                 break;
             }
-            if (!numeric && apl_tui_text_starts_with_ci(teams[index].name, action.value)) {
+            if (!numeric && apl_tui_text_starts_with_ci(teams[index].name, action.target)) {
                 ++prefix_matches;
                 chosen = teams[index];
             }
@@ -1492,16 +1502,16 @@ void execute_shell_command(shell_state *const state, const char *const line)
             found = true;
         } else if (!found && !numeric && prefix_matches > 1) {
             apl_team_service_free_list(teams);
-            set_status_warning(state, "Multiple teams match '%s'; choose one.", action.value);
+            set_status_warning(state, "Multiple teams match '%s'; choose one.", action.target);
             open_team_picker(state);
             return;
         }
         apl_team_service_free_list(teams);
 
         if (!found) {
-            set_status_error(state, "No team matches '%s'.", action.value);
+            set_status_error(state, "No team matches '%s'.", action.target);
             char message[APL_TUI_COMMAND_ERROR_MAX];
-            (void)snprintf(message, sizeof(message), "No team matches '%.180s'.", action.value);
+            (void)snprintf(message, sizeof(message), "No team matches '%.180s'.", action.target);
             show_info_dialog(state, "Team not found", message);
             return;
         }
@@ -1528,15 +1538,18 @@ void execute_shell_command(shell_state *const state, const char *const line)
         set_status(state, "People: drivers associated with the active team.");
         return;
     case APL_TUI_ACTION_OPEN_DRIVER_CREATE_FORM:
-        open_driver_dialog(state, false, action.value, action.notes, action.role);
+        open_driver_dialog(state, false, action.driver_create.name, action.driver_create.short_name,
+                           action.driver_create.notes);
         return;
     case APL_TUI_ACTION_CREATE_DRIVER_DIRECT:
-        if (!perform_driver_create(state, action.value, action.notes, action.role, &error)) {
+        if (!perform_driver_create(state, action.driver_create.name,
+                                   action.driver_create.short_name, action.driver_create.notes,
+                                   &error)) {
             show_error_dialog(state, &error);
         }
         return;
     case APL_TUI_ACTION_OPEN_DRIVER_SHOW:
-        if (!dispatch_driver_target(state, action.value, 0, &action, &error)) {
+        if (!dispatch_driver_target(state, action.target, 0, &action, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1546,9 +1559,9 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before adding a membership.");
             return;
         }
-        copy_pending_membership_values(state, &action);
-        if (action.driver[0] != '\0') {
-            if (!dispatch_driver_target(state, action.driver, 1, &action, &error)) {
+        copy_pending_membership_add(state, &action);
+        if (action.membership_add.driver[0] != '\0') {
+            if (!dispatch_driver_target(state, action.membership_add.driver, 1, &action, &error)) {
                 show_error_dialog(state, &error);
             }
             return;
@@ -1589,7 +1602,7 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before adding a membership.");
             return;
         }
-        if (!dispatch_driver_target(state, action.driver, 3, &action, &error)) {
+        if (!dispatch_driver_target(state, action.membership_add.driver, 3, &action, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1599,9 +1612,10 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before ending a membership.");
             return;
         }
-        copy_pending_membership_values(state, &action);
-        if (action.driver[0] != '\0') {
-            if (!dispatch_driver_target(state, action.driver, 2, &action, &error)) {
+        (void)snprintf(state->pending_end, sizeof(state->pending_end), "%s",
+                       action.membership_end.end);
+        if (action.membership_end.driver[0] != '\0') {
+            if (!dispatch_driver_target(state, action.membership_end.driver, 2, &action, &error)) {
                 show_error_dialog(state, &error);
             }
             return;
@@ -1643,7 +1657,7 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before ending a membership.");
             return;
         }
-        if (!dispatch_driver_target(state, action.driver, 4, &action, &error)) {
+        if (!dispatch_driver_target(state, action.membership_end.driver, 4, &action, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1656,7 +1670,8 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before creating a season.");
             return;
         }
-        open_season_dialog(state, false, action.value, action.start, action.end, action.notes);
+        open_season_dialog(state, false, action.season_create.label, action.season_create.start,
+                           action.season_create.end, action.season_create.notes);
         return;
     case APL_TUI_ACTION_CREATE_SEASON_DIRECT:
         if (active_team_id(state) == 0) {
@@ -1664,8 +1679,8 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before creating a season.");
             return;
         }
-        if (!perform_season_create(state, action.value, action.start, action.end, action.notes,
-                                   &error)) {
+        if (!perform_season_create(state, action.season_create.label, action.season_create.start,
+                                   action.season_create.end, action.season_create.notes, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1675,7 +1690,7 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before selecting a season.");
             return;
         }
-        if (!dispatch_season_select(state, action.value, &error)) {
+        if (!dispatch_season_select(state, action.target, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1688,7 +1703,8 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before creating a car.");
             return;
         }
-        open_car_dialog(state, false, action.value, action.notes, action.role);
+        open_car_dialog(state, false, action.car_create.label, action.car_create.chassis,
+                        action.car_create.notes);
         return;
     case APL_TUI_ACTION_CREATE_CAR_DIRECT:
         if (active_team_id(state) == 0) {
@@ -1696,7 +1712,8 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before creating a car.");
             return;
         }
-        if (!perform_car_create(state, action.value, action.notes, action.role, &error)) {
+        if (!perform_car_create(state, action.car_create.label, action.car_create.chassis,
+                                action.car_create.notes, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1706,7 +1723,7 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before opening a car.");
             return;
         }
-        if (!dispatch_car_show(state, action.value, &error)) {
+        if (!dispatch_car_show(state, action.target, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1722,9 +1739,11 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before creating a project.");
             return;
         }
-        open_project_create_form_prefilled(state, action.value, action.category, action.description,
-                                           action.status, action.start, action.end, action.season,
-                                           action.car, action.notes);
+        open_project_create_form_prefilled(
+            state, action.project_create.title, action.project_create.category,
+            action.project_create.description, action.project_create.status,
+            action.project_create.target_date, action.project_create.actual_date,
+            action.project_create.season, action.project_create.car, action.project_create.notes);
         return;
     case APL_TUI_ACTION_CREATE_PROJECT_DIRECT:
         if (active_team_id(state) == 0) {
@@ -1732,9 +1751,12 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before creating a project.");
             return;
         }
-        if (!perform_project_create(state, action.value, action.category, action.description,
-                                    action.status, action.start, action.end, action.season,
-                                    action.car, action.notes, &error)) {
+        if (!perform_project_create(
+                state, action.project_create.title, action.project_create.category,
+                action.project_create.description, action.project_create.status,
+                action.project_create.target_date, action.project_create.actual_date,
+                action.project_create.season, action.project_create.car,
+                action.project_create.notes, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1744,7 +1766,7 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before opening a project.");
             return;
         }
-        if (!dispatch_project_show(state, action.value, &error)) {
+        if (!dispatch_project_show(state, action.target, &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1754,7 +1776,7 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before editing a project.");
             return;
         }
-        if (!dispatch_project_show(state, action.value, &error)) {
+        if (!dispatch_project_show(state, action.target, &error)) {
             show_error_dialog(state, &error);
             return;
         }
@@ -1767,7 +1789,7 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before archiving a project.");
             return;
         }
-        if (!dispatch_project_show(state, action.value, &error)) {
+        if (!dispatch_project_show(state, action.target, &error)) {
             show_error_dialog(state, &error);
             return;
         }
@@ -1779,22 +1801,22 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before logging a project update.");
             return;
         }
-        if (!dispatch_project_show(state, action.value, &error)) {
+        if (!dispatch_project_show(state, action.project_log.target, &error)) {
             show_error_dialog(state, &error);
             return;
         }
         open_project_update_dialog(state);
-        if (action.start[0] != '\0') {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 0, action.start);
+        if (action.project_log.date[0] != '\0') {
+            (void)apl_tui_dialog_set_field_value(&state->dialog, 0, action.project_log.date);
         }
-        if (action.summary[0] != '\0') {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 1, action.summary);
+        if (action.project_log.summary[0] != '\0') {
+            (void)apl_tui_dialog_set_field_value(&state->dialog, 1, action.project_log.summary);
         }
-        if (action.status[0] != '\0') {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 2, action.status);
+        if (action.project_log.status[0] != '\0') {
+            (void)apl_tui_dialog_set_field_value(&state->dialog, 2, action.project_log.status);
         }
-        if (action.notes[0] != '\0') {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 3, action.notes);
+        if (action.project_log.notes[0] != '\0') {
+            (void)apl_tui_dialog_set_field_value(&state->dialog, 3, action.project_log.notes);
         }
         return;
     case APL_TUI_ACTION_LOG_PROJECT_UPDATE_DIRECT:
@@ -1803,13 +1825,14 @@ void execute_shell_command(shell_state *const state, const char *const line)
                              "Select an active team before logging a project update.");
             return;
         }
-        if (!dispatch_project_show(state, action.value, &error)) {
+        if (!dispatch_project_show(state, action.project_log.target, &error)) {
             show_error_dialog(state, &error);
             return;
         }
         state->dialog_project_id = state->project_detail.id;
-        if (!perform_project_log_update(state, action.start, action.summary, action.status,
-                                        action.notes, &error)) {
+        if (!perform_project_log_update(state, action.project_log.date, action.project_log.summary,
+                                        action.project_log.status, action.project_log.notes,
+                                        &error)) {
             show_error_dialog(state, &error);
         }
         return;
@@ -1823,13 +1846,13 @@ void execute_shell_command(shell_state *const state, const char *const line)
     case APL_TUI_ACTION_OPEN_HELP: {
         char help[APL_TUI_COMMAND_HELP_MAX];
         const apl_tui_command_spec *spec = nullptr;
-        if (action.value[0] != '\0') {
-            spec = apl_tui_command_lookup(action.value);
+        if (action.help_query[0] != '\0') {
+            spec = apl_tui_command_lookup(action.help_query);
         }
         if (spec != nullptr) {
             apl_tui_command_help(spec, help, sizeof(help));
-        } else if (action.value[0] != '\0') {
-            apl_tui_command_match_help(action.value, help, sizeof(help));
+        } else if (action.help_query[0] != '\0') {
+            apl_tui_command_match_help(action.help_query, help, sizeof(help));
         } else {
             apl_tui_command_registry_help(help, sizeof(help));
         }
@@ -1918,7 +1941,7 @@ static void handle_dialog_mouse(shell_state *const state, const ncinput *const i
     if (state->dialog.kind == APL_TUI_DIALOG_CHOICE) {
         apl_tui_dialog_select_option(&state->dialog, control);
     } else {
-        if (state->dialog.kind == APL_TUI_DIALOG_FORM && control < state->dialog.field_count) {
+        if (state->dialog.kind == APL_TUI_DIALOG_FORM && control < state->dialog.form.field_count) {
             state->dialog.focus = control;
             return;
         }

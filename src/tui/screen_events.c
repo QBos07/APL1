@@ -23,19 +23,19 @@ bool show_outcome_summary(shell_state *const state, apl_error *const error)
                                          .event_id = state->race_session_detail.event.id,
                                          .session_id = state->race_session_detail.session.id};
     apl_status status =
-        project_resolve_season(state, state->dialog.fields[0].value, &filter.season_id, error);
+        project_resolve_season(state, state->dialog.form.fields[0].value, &filter.season_id, error);
     if (status != APL_OK) {
         apl_tui_dialog_set_field_error(&state->dialog, 0, apl_error_message(error));
         return false;
     }
-    status = apl_reference_date_normalize(state->dialog.fields[1].value, "from date",
+    status = apl_reference_date_normalize(state->dialog.form.fields[1].value, "from date",
                                           filter.from_date, sizeof(filter.from_date), error);
     if (status != APL_OK) {
         apl_tui_dialog_set_field_error(&state->dialog, 1, apl_error_message(error));
         return false;
     }
-    status = apl_reference_date_normalize(state->dialog.fields[2].value, "to date", filter.to_date,
-                                          sizeof(filter.to_date), error);
+    status = apl_reference_date_normalize(state->dialog.form.fields[2].value, "to date",
+                                          filter.to_date, sizeof(filter.to_date), error);
     if (status == APL_OK)
         status =
             apl_reference_date_range_validate(filter.from_date, filter.to_date, "summary", error);
@@ -52,7 +52,7 @@ bool show_outcome_summary(shell_state *const state, apl_error *const error)
     char season[APL_TUI_DIALOG_FIELD_VALUE_MAX], from[APL_REFERENCE_DATE_MAX],
         to[APL_REFERENCE_DATE_MAX];
     (void)snprintf(season, sizeof(season), "%s",
-                   filter.season_id ? state->dialog.fields[0].value : "all");
+                   filter.season_id ? state->dialog.form.fields[0].value : "all");
     (void)snprintf(from, sizeof(from), "%s", filter.from_date);
     (void)snprintf(to, sizeof(to), "%s", filter.to_date);
     char total[64];
@@ -225,7 +225,7 @@ void open_outcome_form(shell_state *const state)
 static bool parse_outcome_number(shell_state *const state, const unsigned field,
                                  const bool allow_zero, bool *const present, int *const value)
 {
-    const char *const text = state->dialog.fields[field].value;
+    const char *const text = state->dialog.form.fields[field].value;
     if (!text[0]) {
         *present = false;
         return true;
@@ -337,10 +337,10 @@ bool save_outcome_form(shell_state *const state, apl_error *const error)
                               &input.finish_position) ||
         !parse_outcome_number(state, 2, true, &input.has_laps, &input.laps))
         return false;
-    input.has_status = state->dialog.fields[3].value[0] != '\0';
-    input.has_notes = state->dialog.fields[4].value[0] != '\0';
-    (void)snprintf(input.status, sizeof(input.status), "%s", state->dialog.fields[3].value);
-    (void)snprintf(input.notes, sizeof(input.notes), "%s", state->dialog.fields[4].value);
+    input.has_status = state->dialog.form.fields[3].value[0] != '\0';
+    input.has_notes = state->dialog.form.fields[4].value[0] != '\0';
+    (void)snprintf(input.status, sizeof(input.status), "%s", state->dialog.form.fields[3].value);
+    (void)snprintf(input.notes, sizeof(input.notes), "%s", state->dialog.form.fields[4].value);
     if (state->outcome_batch_active) {
         const size_t index = state->list.selected;
         if (index >= state->outcome_batch_size ||
@@ -423,23 +423,24 @@ bool save_event_form(shell_state *const state, apl_error *const error)
 {
     const shell_dialog_context context = state->dialog_context;
     const int64_t team = active_team_id(state);
-    const char *const first = state->dialog.fields[0].value;
+    const char *const first = state->dialog.form.fields[0].value;
     apl_status status;
     if (context == SHELL_DIALOG_CONTEXT_EVENT_CREATE ||
         context == SHELL_DIALOG_CONTEXT_EVENT_EDIT) {
         int64_t season = 0;
-        status = project_resolve_season(state, state->dialog.fields[2].value, &season, error);
+        status = project_resolve_season(state, state->dialog.form.fields[2].value, &season, error);
         apl_event event = {};
         if (status == APL_OK)
-            status = context == SHELL_DIALOG_CONTEXT_EVENT_CREATE
-                         ? apl_event_service_create(state->app, team, season, first,
-                                                    state->dialog.fields[1].value,
-                                                    state->dialog.fields[3].value,
-                                                    state->dialog.fields[4].value, &event, error)
-                         : apl_event_service_update(
-                               state->app, team, state->race_event_detail.event.id, season, first,
-                               state->dialog.fields[1].value, state->dialog.fields[3].value,
-                               state->dialog.fields[4].value, &event, error);
+            status =
+                context == SHELL_DIALOG_CONTEXT_EVENT_CREATE
+                    ? apl_event_service_create(state->app, team, season, first,
+                                               state->dialog.form.fields[1].value,
+                                               state->dialog.form.fields[3].value,
+                                               state->dialog.form.fields[4].value, &event, error)
+                    : apl_event_service_update(state->app, team, state->race_event_detail.event.id,
+                                               season, first, state->dialog.form.fields[1].value,
+                                               state->dialog.form.fields[3].value,
+                                               state->dialog.form.fields[4].value, &event, error);
         if (status != APL_OK)
             return false;
         if (context == SHELL_DIALOG_CONTEXT_EVENT_EDIT)

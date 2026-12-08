@@ -47,19 +47,19 @@ Test(tui_action, team_commands_map_to_shared_intents)
     request = parse_request("team switch \"Scuderia Ferrari\"");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_TEAM_SWITCH_TARGET);
-    cr_assert_str_eq(action.value, "Scuderia Ferrari");
+    cr_assert_str_eq(action.target, "Scuderia Ferrari");
 
     request = parse_request("team create Ferrari --notes \"Historic team\"");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_CREATE_TEAM_DIRECT);
-    cr_assert_str_eq(action.value, "Ferrari");
-    cr_assert_str_eq(action.notes, "Historic team");
+    cr_assert_str_eq(action.team_create.name, "Ferrari");
+    cr_assert_str_eq(action.team_create.notes, "Historic team");
 
     request = parse_request("team create --name \"Red Bull\"");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_CREATE_TEAM_DIRECT);
-    cr_assert_str_eq(action.value, "Red Bull");
-    cr_assert_str_empty(action.notes);
+    cr_assert_str_eq(action.team_create.name, "Red Bull");
+    cr_assert_str_empty(action.team_create.notes);
 }
 
 Test(tui_action, phase_three_reference_commands_map_to_shared_intents)
@@ -72,34 +72,34 @@ Test(tui_action, phase_three_reference_commands_map_to_shared_intents)
         parse_request("driver new --name \"Alex Driver\" --short AD --notes N");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_CREATE_DRIVER_DIRECT);
-    cr_assert_str_eq(action.value, "Alex Driver");
-    cr_assert_str_eq(action.notes, "AD");
-    cr_assert_str_eq(action.role, "N");
+    cr_assert_str_eq(action.driver_create.name, "Alex Driver");
+    cr_assert_str_eq(action.driver_create.short_name, "AD");
+    cr_assert_str_eq(action.driver_create.notes, "N");
 
     request = parse_request("driver new --short AD --notes N");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_DRIVER_CREATE_FORM);
-    cr_assert_str_eq(action.notes, "AD");
-    cr_assert_str_eq(action.role, "N");
+    cr_assert_str_eq(action.driver_create.short_name, "AD");
+    cr_assert_str_eq(action.driver_create.notes, "N");
 
     request = parse_request("driver show 7");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_DRIVER_SHOW);
-    cr_assert_str_eq(action.value, "7");
+    cr_assert_str_eq(action.target, "7");
 
     request =
         parse_request("membership add --driver 7 --start 2026-01-01 --end 2026-12-31 --role Seat");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_CREATE_MEMBERSHIP_DIRECT);
-    cr_assert_str_eq(action.driver, "7");
-    cr_assert_str_eq(action.start, "2026-01-01");
-    cr_assert_str_eq(action.end, "2026-12-31");
-    cr_assert_str_eq(action.role, "Seat");
+    cr_assert_str_eq(action.membership_add.driver, "7");
+    cr_assert_str_eq(action.membership_add.start, "2026-01-01");
+    cr_assert_str_eq(action.membership_add.end, "2026-12-31");
+    cr_assert_str_eq(action.membership_add.role, "Seat");
 
     request = parse_request("membership add --driver 7");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_MEMBERSHIP_ADD_FORM);
-    cr_assert_str_eq(action.driver, "7");
+    cr_assert_str_eq(action.membership_add.driver, "7");
 
     request = parse_request("membership end --driver 7 --end 2026-06-30");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
@@ -108,14 +108,14 @@ Test(tui_action, phase_three_reference_commands_map_to_shared_intents)
     request = parse_request("season new --label 2026 --start 2026-01-01");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_CREATE_SEASON_DIRECT);
-    cr_assert_str_eq(action.value, "2026");
-    cr_assert_str_eq(action.start, "2026-01-01");
+    cr_assert_str_eq(action.season_create.label, "2026");
+    cr_assert_str_eq(action.season_create.start, "2026-01-01");
 
     request = parse_request("season new --start 2026-01-01 --notes N");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_SEASON_CREATE_FORM);
-    cr_assert_str_eq(action.start, "2026-01-01");
-    cr_assert_str_eq(action.notes, "N");
+    cr_assert_str_eq(action.season_create.start, "2026-01-01");
+    cr_assert_str_eq(action.season_create.notes, "N");
 
     request = parse_request("season select 2026");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
@@ -124,14 +124,14 @@ Test(tui_action, phase_three_reference_commands_map_to_shared_intents)
     request = parse_request("car new --label SF-26 --chassis C1");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_CREATE_CAR_DIRECT);
-    cr_assert_str_eq(action.value, "SF-26");
-    cr_assert_str_eq(action.notes, "C1");
+    cr_assert_str_eq(action.car_create.label, "SF-26");
+    cr_assert_str_eq(action.car_create.chassis, "C1");
 
     request = parse_request("car new --chassis C1 --notes N");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_CAR_CREATE_FORM);
-    cr_assert_str_eq(action.notes, "C1");
-    cr_assert_str_eq(action.role, "N");
+    cr_assert_str_eq(action.car_create.chassis, "C1");
+    cr_assert_str_eq(action.car_create.notes, "N");
 
     request = parse_request("car show SF-26");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
@@ -147,7 +147,7 @@ Test(tui_action, help_about_version_and_quit)
     apl_tui_command_request request = parse_request("help team switch");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_HELP);
-    cr_assert_str_eq(action.value, "team switch");
+    cr_assert_str_eq(action.help_query, "team switch");
 
     request = parse_request("about");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
@@ -189,35 +189,35 @@ Test(tui_action, project_and_budget_commands_map_to_shared_intents)
         "--car SF-26 --notes N");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_CREATE_PROJECT_DIRECT);
-    cr_assert_str_eq(action.value, "Aero");
-    cr_assert_str_eq(action.category, "Body");
-    cr_assert_str_eq(action.status, "Open");
-    cr_assert_str_eq(action.start, "2026-05-01");
-    cr_assert_str_eq(action.season, "2026");
-    cr_assert_str_eq(action.car, "SF-26");
-    cr_assert_str_eq(action.notes, "N");
+    cr_assert_str_eq(action.project_create.title, "Aero");
+    cr_assert_str_eq(action.project_create.category, "Body");
+    cr_assert_str_eq(action.project_create.status, "Open");
+    cr_assert_str_eq(action.project_create.target_date, "2026-05-01");
+    cr_assert_str_eq(action.project_create.season, "2026");
+    cr_assert_str_eq(action.project_create.car, "SF-26");
+    cr_assert_str_eq(action.project_create.notes, "N");
 
     request = parse_request("project new --category Body");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_PROJECT_CREATE_FORM);
-    cr_assert_str_eq(action.category, "Body");
+    cr_assert_str_eq(action.project_create.category, "Body");
 
     request = parse_request("project show Aero");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_PROJECT_SHOW);
-    cr_assert_str_eq(action.value, "Aero");
+    cr_assert_str_eq(action.target, "Aero");
 
     request = parse_request("project log Aero --date 2026-01-10 --summary \"First update\"");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_LOG_PROJECT_UPDATE_DIRECT);
-    cr_assert_str_eq(action.value, "Aero");
-    cr_assert_str_eq(action.start, "2026-01-10");
-    cr_assert_str_eq(action.summary, "First update");
+    cr_assert_str_eq(action.project_log.target, "Aero");
+    cr_assert_str_eq(action.project_log.date, "2026-01-10");
+    cr_assert_str_eq(action.project_log.summary, "First update");
 
     request = parse_request("project edit Aero");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);
     cr_assert_eq(action.kind, APL_TUI_ACTION_OPEN_PROJECT_EDIT_FORM);
-    cr_assert_str_eq(action.value, "Aero");
+    cr_assert_str_eq(action.target, "Aero");
 
     request = parse_request("project archive Aero");
     cr_assert_eq(apl_tui_action_from_request(&request, &action, &error), APL_OK);

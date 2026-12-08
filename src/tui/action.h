@@ -57,19 +57,61 @@ typedef enum apl_tui_action_kind {
 
 typedef struct apl_tui_action {
     apl_tui_action_kind kind;
-    apl_tui_section section;
-    char value[APL_TUI_COMMAND_WORD_MAX];
-    char notes[APL_TUI_COMMAND_WORD_MAX];
-    char start[APL_TUI_COMMAND_WORD_MAX];
-    char end[APL_TUI_COMMAND_WORD_MAX];
-    char role[APL_TUI_COMMAND_WORD_MAX];
-    char driver[APL_TUI_COMMAND_WORD_MAX];
-    char category[APL_TUI_COMMAND_WORD_MAX];
-    char status[APL_TUI_COMMAND_WORD_MAX];
-    char season[APL_TUI_COMMAND_WORD_MAX];
-    char car[APL_TUI_COMMAND_WORD_MAX];
-    char description[APL_TUI_COMMAND_WORD_MAX];
-    char summary[APL_TUI_COMMAND_WORD_MAX];
+    /* kind selects the payload; form and direct actions can share a payload type. */
+    union {
+        apl_tui_section section;
+        char target[APL_TUI_COMMAND_WORD_MAX];
+        char help_query[APL_TUI_COMMAND_WORD_MAX];
+        struct {
+            char name[APL_TUI_COMMAND_WORD_MAX];
+            char notes[APL_TUI_COMMAND_WORD_MAX];
+        } team_create;
+        struct {
+            char name[APL_TUI_COMMAND_WORD_MAX];
+            char short_name[APL_TUI_COMMAND_WORD_MAX];
+            char notes[APL_TUI_COMMAND_WORD_MAX];
+        } driver_create;
+        struct {
+            char driver[APL_TUI_COMMAND_WORD_MAX];
+            char start[APL_TUI_COMMAND_WORD_MAX];
+            char end[APL_TUI_COMMAND_WORD_MAX];
+            char role[APL_TUI_COMMAND_WORD_MAX];
+            char notes[APL_TUI_COMMAND_WORD_MAX];
+        } membership_add;
+        struct {
+            char driver[APL_TUI_COMMAND_WORD_MAX];
+            char end[APL_TUI_COMMAND_WORD_MAX];
+        } membership_end;
+        struct {
+            char label[APL_TUI_COMMAND_WORD_MAX];
+            char start[APL_TUI_COMMAND_WORD_MAX];
+            char end[APL_TUI_COMMAND_WORD_MAX];
+            char notes[APL_TUI_COMMAND_WORD_MAX];
+        } season_create;
+        struct {
+            char label[APL_TUI_COMMAND_WORD_MAX];
+            char chassis[APL_TUI_COMMAND_WORD_MAX];
+            char notes[APL_TUI_COMMAND_WORD_MAX];
+        } car_create;
+        struct {
+            char title[APL_TUI_COMMAND_WORD_MAX];
+            char category[APL_TUI_COMMAND_WORD_MAX];
+            char description[APL_TUI_COMMAND_WORD_MAX];
+            char status[APL_TUI_COMMAND_WORD_MAX];
+            char target_date[APL_TUI_COMMAND_WORD_MAX];
+            char actual_date[APL_TUI_COMMAND_WORD_MAX];
+            char season[APL_TUI_COMMAND_WORD_MAX];
+            char car[APL_TUI_COMMAND_WORD_MAX];
+            char notes[APL_TUI_COMMAND_WORD_MAX];
+        } project_create;
+        struct {
+            char target[APL_TUI_COMMAND_WORD_MAX];
+            char date[APL_TUI_COMMAND_WORD_MAX];
+            char summary[APL_TUI_COMMAND_WORD_MAX];
+            char status[APL_TUI_COMMAND_WORD_MAX];
+            char notes[APL_TUI_COMMAND_WORD_MAX];
+        } project_log;
+    };
 } apl_tui_action;
 
 /** Map a successful parse result to an action.

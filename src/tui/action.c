@@ -1,7 +1,6 @@
 #include "tui/action.h"
 
-#include <stdio.h>
-
+#include "core/text.h"
 #include "tui/text.h"
 
 static void join_positionals(const apl_tui_command_request *const request, char *const out,
@@ -55,7 +54,7 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
             return APL_OK;
         }
         out_action->kind = APL_TUI_ACTION_TEAM_SWITCH_TARGET;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", request->positionals[0]);
+        apl_text_copy(out_action->target, sizeof(out_action->target), request->positionals[0]);
         return APL_OK;
     case APL_TUI_COMMAND_TEAM_CREATE: {
         const char *const option_name = apl_tui_command_option_value(request, "name");
@@ -66,11 +65,9 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
             return APL_OK;
         }
         out_action->kind = APL_TUI_ACTION_CREATE_TEAM_DIRECT;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", name);
+        apl_text_copy(out_action->team_create.name, sizeof(out_action->team_create.name), name);
         const char *const notes = apl_tui_command_option_value(request, "notes");
-        if (notes != nullptr) {
-            (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", notes);
-        }
+        apl_text_copy(out_action->team_create.notes, sizeof(out_action->team_create.notes), notes);
         return APL_OK;
     }
     case APL_TUI_COMMAND_DRIVER_LIST:
@@ -80,29 +77,19 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
         const char *const name = apl_tui_command_option_value(request, "name");
         const char *const short_name = apl_tui_command_option_value(request, "short");
         const char *const notes = apl_tui_command_option_value(request, "notes");
-        if (name == nullptr || name[0] == '\0') {
-            out_action->kind = APL_TUI_ACTION_OPEN_DRIVER_CREATE_FORM;
-            if (short_name != nullptr) {
-                (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", short_name);
-            }
-            if (notes != nullptr) {
-                (void)snprintf(out_action->role, sizeof(out_action->role), "%s", notes);
-            }
-            return APL_OK;
-        }
-        out_action->kind = APL_TUI_ACTION_CREATE_DRIVER_DIRECT;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", name);
-        if (short_name != nullptr) {
-            (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", short_name);
-        }
-        if (notes != nullptr) {
-            (void)snprintf(out_action->role, sizeof(out_action->role), "%s", notes);
-        }
+        out_action->kind = (name == nullptr || name[0] == '\0')
+                               ? APL_TUI_ACTION_OPEN_DRIVER_CREATE_FORM
+                               : APL_TUI_ACTION_CREATE_DRIVER_DIRECT;
+        apl_text_copy(out_action->driver_create.name, sizeof(out_action->driver_create.name), name);
+        apl_text_copy(out_action->driver_create.short_name,
+                      sizeof(out_action->driver_create.short_name), short_name);
+        apl_text_copy(out_action->driver_create.notes, sizeof(out_action->driver_create.notes),
+                      notes);
         return APL_OK;
     }
     case APL_TUI_COMMAND_DRIVER_SHOW:
         out_action->kind = APL_TUI_ACTION_OPEN_DRIVER_SHOW;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", request->positionals[0]);
+        apl_text_copy(out_action->target, sizeof(out_action->target), request->positionals[0]);
         return APL_OK;
     case APL_TUI_COMMAND_MEMBERSHIP_ADD: {
         const char *const driver = apl_tui_command_option_value(request, "driver");
@@ -110,55 +97,29 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
         const char *const end = apl_tui_command_option_value(request, "end");
         const char *const role = apl_tui_command_option_value(request, "role");
         const char *const notes = apl_tui_command_option_value(request, "notes");
-        if (driver == nullptr || start == nullptr) {
-            out_action->kind = APL_TUI_ACTION_OPEN_MEMBERSHIP_ADD_FORM;
-            if (driver != nullptr) {
-                (void)snprintf(out_action->driver, sizeof(out_action->driver), "%s", driver);
-            }
-            if (start != nullptr) {
-                (void)snprintf(out_action->start, sizeof(out_action->start), "%s", start);
-            }
-            if (end != nullptr) {
-                (void)snprintf(out_action->end, sizeof(out_action->end), "%s", end);
-            }
-            if (role != nullptr) {
-                (void)snprintf(out_action->role, sizeof(out_action->role), "%s", role);
-            }
-            if (notes != nullptr) {
-                (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", notes);
-            }
-            return APL_OK;
-        }
-        out_action->kind = APL_TUI_ACTION_CREATE_MEMBERSHIP_DIRECT;
-        (void)snprintf(out_action->driver, sizeof(out_action->driver), "%s", driver);
-        (void)snprintf(out_action->start, sizeof(out_action->start), "%s", start);
-        if (end != nullptr) {
-            (void)snprintf(out_action->end, sizeof(out_action->end), "%s", end);
-        }
-        if (role != nullptr) {
-            (void)snprintf(out_action->role, sizeof(out_action->role), "%s", role);
-        }
-        if (notes != nullptr) {
-            (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", notes);
-        }
+        out_action->kind = (driver == nullptr || start == nullptr)
+                               ? APL_TUI_ACTION_OPEN_MEMBERSHIP_ADD_FORM
+                               : APL_TUI_ACTION_CREATE_MEMBERSHIP_DIRECT;
+        apl_text_copy(out_action->membership_add.driver, sizeof(out_action->membership_add.driver),
+                      driver);
+        apl_text_copy(out_action->membership_add.start, sizeof(out_action->membership_add.start),
+                      start);
+        apl_text_copy(out_action->membership_add.end, sizeof(out_action->membership_add.end), end);
+        apl_text_copy(out_action->membership_add.role, sizeof(out_action->membership_add.role),
+                      role);
+        apl_text_copy(out_action->membership_add.notes, sizeof(out_action->membership_add.notes),
+                      notes);
         return APL_OK;
     }
     case APL_TUI_COMMAND_MEMBERSHIP_END: {
         const char *const driver = apl_tui_command_option_value(request, "driver");
         const char *const end = apl_tui_command_option_value(request, "end");
-        if (driver == nullptr || end == nullptr) {
-            out_action->kind = APL_TUI_ACTION_OPEN_MEMBERSHIP_END_FORM;
-            if (driver != nullptr) {
-                (void)snprintf(out_action->driver, sizeof(out_action->driver), "%s", driver);
-            }
-            if (end != nullptr) {
-                (void)snprintf(out_action->end, sizeof(out_action->end), "%s", end);
-            }
-            return APL_OK;
-        }
-        out_action->kind = APL_TUI_ACTION_END_MEMBERSHIP_DIRECT;
-        (void)snprintf(out_action->driver, sizeof(out_action->driver), "%s", driver);
-        (void)snprintf(out_action->end, sizeof(out_action->end), "%s", end);
+        out_action->kind = (driver == nullptr || end == nullptr)
+                               ? APL_TUI_ACTION_OPEN_MEMBERSHIP_END_FORM
+                               : APL_TUI_ACTION_END_MEMBERSHIP_DIRECT;
+        apl_text_copy(out_action->membership_end.driver, sizeof(out_action->membership_end.driver),
+                      driver);
+        apl_text_copy(out_action->membership_end.end, sizeof(out_action->membership_end.end), end);
         return APL_OK;
     }
     case APL_TUI_COMMAND_SEASON_LIST:
@@ -169,35 +130,21 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
         const char *const start = apl_tui_command_option_value(request, "start");
         const char *const end = apl_tui_command_option_value(request, "end");
         const char *const notes = apl_tui_command_option_value(request, "notes");
-        if (label == nullptr || label[0] == '\0') {
-            out_action->kind = APL_TUI_ACTION_OPEN_SEASON_CREATE_FORM;
-            if (start != nullptr) {
-                (void)snprintf(out_action->start, sizeof(out_action->start), "%s", start);
-            }
-            if (end != nullptr) {
-                (void)snprintf(out_action->end, sizeof(out_action->end), "%s", end);
-            }
-            if (notes != nullptr) {
-                (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", notes);
-            }
-            return APL_OK;
-        }
-        out_action->kind = APL_TUI_ACTION_CREATE_SEASON_DIRECT;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", label);
-        if (start != nullptr) {
-            (void)snprintf(out_action->start, sizeof(out_action->start), "%s", start);
-        }
-        if (end != nullptr) {
-            (void)snprintf(out_action->end, sizeof(out_action->end), "%s", end);
-        }
-        if (notes != nullptr) {
-            (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", notes);
-        }
+        out_action->kind = (label == nullptr || label[0] == '\0')
+                               ? APL_TUI_ACTION_OPEN_SEASON_CREATE_FORM
+                               : APL_TUI_ACTION_CREATE_SEASON_DIRECT;
+        apl_text_copy(out_action->season_create.label, sizeof(out_action->season_create.label),
+                      label);
+        apl_text_copy(out_action->season_create.start, sizeof(out_action->season_create.start),
+                      start);
+        apl_text_copy(out_action->season_create.end, sizeof(out_action->season_create.end), end);
+        apl_text_copy(out_action->season_create.notes, sizeof(out_action->season_create.notes),
+                      notes);
         return APL_OK;
     }
     case APL_TUI_COMMAND_SEASON_SELECT:
         out_action->kind = APL_TUI_ACTION_SEASON_SELECT_TARGET;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", request->positionals[0]);
+        apl_text_copy(out_action->target, sizeof(out_action->target), request->positionals[0]);
         return APL_OK;
     case APL_TUI_COMMAND_CAR_LIST:
         out_action->kind = APL_TUI_ACTION_OPEN_CAR_LIST;
@@ -206,29 +153,18 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
         const char *const label = apl_tui_command_option_value(request, "label");
         const char *const chassis = apl_tui_command_option_value(request, "chassis");
         const char *const notes = apl_tui_command_option_value(request, "notes");
-        if (label == nullptr || label[0] == '\0') {
-            out_action->kind = APL_TUI_ACTION_OPEN_CAR_CREATE_FORM;
-            if (chassis != nullptr) {
-                (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", chassis);
-            }
-            if (notes != nullptr) {
-                (void)snprintf(out_action->role, sizeof(out_action->role), "%s", notes);
-            }
-            return APL_OK;
-        }
-        out_action->kind = APL_TUI_ACTION_CREATE_CAR_DIRECT;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", label);
-        if (chassis != nullptr) {
-            (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", chassis);
-        }
-        if (notes != nullptr) {
-            (void)snprintf(out_action->role, sizeof(out_action->role), "%s", notes);
-        }
+        out_action->kind = (label == nullptr || label[0] == '\0')
+                               ? APL_TUI_ACTION_OPEN_CAR_CREATE_FORM
+                               : APL_TUI_ACTION_CREATE_CAR_DIRECT;
+        apl_text_copy(out_action->car_create.label, sizeof(out_action->car_create.label), label);
+        apl_text_copy(out_action->car_create.chassis, sizeof(out_action->car_create.chassis),
+                      chassis);
+        apl_text_copy(out_action->car_create.notes, sizeof(out_action->car_create.notes), notes);
         return APL_OK;
     }
     case APL_TUI_COMMAND_CAR_SHOW:
         out_action->kind = APL_TUI_ACTION_OPEN_CAR_SHOW;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", request->positionals[0]);
+        apl_text_copy(out_action->target, sizeof(out_action->target), request->positionals[0]);
         return APL_OK;
     case APL_TUI_COMMAND_PROJECT_LIST:
         out_action->kind = APL_TUI_ACTION_OPEN_PROJECT_LIST;
@@ -243,73 +179,57 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
         const char *const season = apl_tui_command_option_value(request, "season");
         const char *const car = apl_tui_command_option_value(request, "car");
         const char *const notes = apl_tui_command_option_value(request, "notes");
-        if (title == nullptr || title[0] == '\0') {
-            out_action->kind = APL_TUI_ACTION_OPEN_PROJECT_CREATE_FORM;
-        } else {
-            out_action->kind = APL_TUI_ACTION_CREATE_PROJECT_DIRECT;
-            (void)snprintf(out_action->value, sizeof(out_action->value), "%s", title);
-        }
-        if (category != nullptr) {
-            (void)snprintf(out_action->category, sizeof(out_action->category), "%s", category);
-        }
-        if (description != nullptr) {
-            (void)snprintf(out_action->description, sizeof(out_action->description), "%s",
-                           description);
-        }
-        if (status != nullptr) {
-            (void)snprintf(out_action->status, sizeof(out_action->status), "%s", status);
-        }
-        if (target != nullptr) {
-            (void)snprintf(out_action->start, sizeof(out_action->start), "%s", target);
-        }
-        if (actual != nullptr) {
-            (void)snprintf(out_action->end, sizeof(out_action->end), "%s", actual);
-        }
-        if (season != nullptr) {
-            (void)snprintf(out_action->season, sizeof(out_action->season), "%s", season);
-        }
-        if (car != nullptr) {
-            (void)snprintf(out_action->car, sizeof(out_action->car), "%s", car);
-        }
-        if (notes != nullptr) {
-            (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", notes);
-        }
+        out_action->kind = (title == nullptr || title[0] == '\0')
+                               ? APL_TUI_ACTION_OPEN_PROJECT_CREATE_FORM
+                               : APL_TUI_ACTION_CREATE_PROJECT_DIRECT;
+        apl_text_copy(out_action->project_create.title, sizeof(out_action->project_create.title),
+                      title);
+        apl_text_copy(out_action->project_create.category,
+                      sizeof(out_action->project_create.category), category);
+        apl_text_copy(out_action->project_create.description,
+                      sizeof(out_action->project_create.description), description);
+        apl_text_copy(out_action->project_create.status, sizeof(out_action->project_create.status),
+                      status);
+        apl_text_copy(out_action->project_create.target_date,
+                      sizeof(out_action->project_create.target_date), target);
+        apl_text_copy(out_action->project_create.actual_date,
+                      sizeof(out_action->project_create.actual_date), actual);
+        apl_text_copy(out_action->project_create.season, sizeof(out_action->project_create.season),
+                      season);
+        apl_text_copy(out_action->project_create.car, sizeof(out_action->project_create.car), car);
+        apl_text_copy(out_action->project_create.notes, sizeof(out_action->project_create.notes),
+                      notes);
         return APL_OK;
     }
     case APL_TUI_COMMAND_PROJECT_SHOW:
         out_action->kind = APL_TUI_ACTION_OPEN_PROJECT_SHOW;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", request->positionals[0]);
+        apl_text_copy(out_action->target, sizeof(out_action->target), request->positionals[0]);
         return APL_OK;
     case APL_TUI_COMMAND_PROJECT_EDIT:
         out_action->kind = APL_TUI_ACTION_OPEN_PROJECT_EDIT_FORM;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", request->positionals[0]);
+        apl_text_copy(out_action->target, sizeof(out_action->target), request->positionals[0]);
         return APL_OK;
     case APL_TUI_COMMAND_PROJECT_ARCHIVE:
         out_action->kind = APL_TUI_ACTION_ARCHIVE_PROJECT_TARGET;
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", request->positionals[0]);
+        apl_text_copy(out_action->target, sizeof(out_action->target), request->positionals[0]);
         return APL_OK;
     case APL_TUI_COMMAND_PROJECT_LOG: {
         const char *const date = apl_tui_command_option_value(request, "date");
         const char *const summary = apl_tui_command_option_value(request, "summary");
         const char *const status = apl_tui_command_option_value(request, "status");
         const char *const notes = apl_tui_command_option_value(request, "notes");
-        (void)snprintf(out_action->value, sizeof(out_action->value), "%s", request->positionals[0]);
-        if (date != nullptr) {
-            (void)snprintf(out_action->start, sizeof(out_action->start), "%s", date);
-        }
-        if (summary != nullptr) {
-            (void)snprintf(out_action->summary, sizeof(out_action->summary), "%s", summary);
-        }
-        if (status != nullptr) {
-            (void)snprintf(out_action->status, sizeof(out_action->status), "%s", status);
-        }
-        if (notes != nullptr) {
-            (void)snprintf(out_action->notes, sizeof(out_action->notes), "%s", notes);
-        }
         out_action->kind =
             (date == nullptr || date[0] == '\0' || summary == nullptr || summary[0] == '\0')
                 ? APL_TUI_ACTION_OPEN_PROJECT_LOG_FORM
                 : APL_TUI_ACTION_LOG_PROJECT_UPDATE_DIRECT;
+        apl_text_copy(out_action->project_log.target, sizeof(out_action->project_log.target),
+                      request->positionals[0]);
+        apl_text_copy(out_action->project_log.date, sizeof(out_action->project_log.date), date);
+        apl_text_copy(out_action->project_log.summary, sizeof(out_action->project_log.summary),
+                      summary);
+        apl_text_copy(out_action->project_log.status, sizeof(out_action->project_log.status),
+                      status);
+        apl_text_copy(out_action->project_log.notes, sizeof(out_action->project_log.notes), notes);
         return APL_OK;
     }
     case APL_TUI_COMMAND_BUDGET_LIST:
@@ -323,7 +243,7 @@ apl_status apl_tui_action_from_request(const apl_tui_command_request *const requ
         return APL_OK;
     case APL_TUI_COMMAND_HELP:
         out_action->kind = APL_TUI_ACTION_OPEN_HELP;
-        join_positionals(request, out_action->value, sizeof(out_action->value));
+        join_positionals(request, out_action->help_query, sizeof(out_action->help_query));
         return APL_OK;
     case APL_TUI_COMMAND_ABOUT:
         out_action->kind = APL_TUI_ACTION_OPEN_ABOUT;

@@ -127,7 +127,7 @@ void open_membership_end_dialog(shell_state *const state, const int64_t membersh
     (void)apl_tui_dialog_add_field(&state->dialog, "End date (YYYY-MM-DD)", end_date, true);
     state->dialog_context = SHELL_DIALOG_CONTEXT_MEMBERSHIP_END;
     state->dialog_record_id = membership_id;
-    state->dialog.fields[0].required = false;
+    state->dialog.form.fields[0].required = false;
     apl_tui_focus_push(&state->focus, APL_TUI_FOCUS_DIALOG);
     set_status(state, "Tab moves fields. Enter ends the period; Esc writes nothing.");
 }

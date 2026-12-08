@@ -405,7 +405,7 @@ Test(shell_controller, money_search_composes_and_restores_detail_position)
     const ncinput enter = {.id = NCKEY_ENTER};
     handle_dialog_input(&state, &enter);
     cr_assert(apl_tui_dialog_active(&state.dialog));
-    cr_assert(state.dialog.fields[2].invalid);
+    cr_assert(state.dialog.form.fields[2].invalid);
     apl_tui_dialog_set_field_value(&state.dialog, 2, "2026-01-02");
     handle_dialog_input(&state, &enter);
     cr_assert_eq(state.entry_count, 1);
@@ -589,7 +589,7 @@ Test(shell_controller, history_team_navigation_restores_filters_and_selection)
     const ncinput enter = {.id = NCKEY_ENTER};
     handle_dialog_input(&state, &enter);
     cr_assert(apl_tui_dialog_active(&state.dialog));
-    cr_assert(state.dialog.fields[1].invalid);
+    cr_assert(state.dialog.form.fields[1].invalid);
     apl_tui_dialog_set_field_value(&state.dialog, 0, "2000-01-01");
     apl_tui_dialog_set_field_value(&state.dialog, 1, "2099-12-31");
     handle_dialog_input(&state, &enter);

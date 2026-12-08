@@ -28,7 +28,7 @@ static void accept_dialog(shell_state *const state)
     if (state->dialog.kind == APL_TUI_DIALOG_CONFIRM) {
         state->dialog.focus = 1;
     } else if (state->dialog.kind == APL_TUI_DIALOG_FORM) {
-        state->dialog.focus = state->dialog.field_count;
+        state->dialog.focus = state->dialog.form.field_count;
     }
     const ncinput enter = {.id = NCKEY_ENTER};
     handle_dialog_input(state, &enter);
@@ -44,7 +44,7 @@ static void enter_fields(shell_state *const state, const char *const *const fiel
                          const unsigned count)
 {
     cr_assert_eq(state->dialog.kind, APL_TUI_DIALOG_FORM);
-    cr_assert(state->dialog.field_count >= count);
+    cr_assert(state->dialog.form.field_count >= count);
     for (unsigned index = 0; index < count; ++index) {
         apl_tui_dialog_set_field_value(&state->dialog, index, fields[index]);
     }
@@ -203,7 +203,7 @@ Test(tui_command_parity, paired_ledger_workflows_match_and_preserve_review)
 
     execute_shell_command(&command, "money expense --date 2026-04-05 --description Cancel");
     cr_assert_eq(command.dialog_context, SHELL_DIALOG_CONTEXT_MONEY_ENTRY);
-    cr_assert_str_eq(command.dialog.fields[1].value, "2026-04-05");
+    cr_assert_str_eq(command.dialog.form.fields[1].value, "2026-04-05");
     cancel_dialog(&command);
     execute_shell_command(&command, "money expense --amount 0.001 --date 2026-04-05 "
                                     "--category Bad --description Invalid");
@@ -299,7 +299,7 @@ Test(tui_command_parity, batch_commands_preserve_missing_values_and_commit_only_
     execute_shell_command(&state, "membership add --driver 2 --start 2026-01-01");
     execute_shell_command(&state, "event new --name 'Race weekend'");
     cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_EVENT_CREATE);
-    cr_assert_str_eq(state.dialog.fields[0].value, "Race weekend");
+    cr_assert_str_eq(state.dialog.form.fields[0].value, "Race weekend");
     cancel_dialog(&state);
     cr_assert_eq(state.race_event_count, 0);
     execute_shell_command(&state, "event new --name 'Race weekend' --date 2026-02-01");
@@ -393,7 +393,7 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     execute_shell_command(&state, "season new --label 'Summer test'");
     execute_shell_command(&state, "season select Summer");
     cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_SEASON_PICKER);
-    cr_assert_eq(state.dialog.option_count, 2);
+    cr_assert_eq(state.dialog.choice.option_count, 2);
     cancel_dialog(&state);
     cr_assert_eq(state.selected_season_id, 1);
     execute_shell_command(&state, "season select 'Summer race'");
@@ -414,7 +414,7 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     execute_shell_command(&state, "driver new --name Unrelated");
     execute_shell_command(&state, "driver show Duplicate");
     cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_DRIVER_PICKER);
-    cr_assert_eq(state.dialog.option_count, 2);
+    cr_assert_eq(state.dialog.choice.option_count, 2);
     cancel_dialog(&state);
     execute_shell_command(&state, "membership add --driver 1 --start 2026-02-01 --role Race");
     apl_membership foreign = {};
@@ -431,7 +431,7 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     execute_shell_command(&state, "membership end --driver 1 --end 2026-04-01");
     cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_MEMBERSHIP_END);
     cr_assert_neq(state.dialog_record_id, foreign.id);
-    cr_assert_str_eq(state.dialog.fields[1].value, "2026-04-01");
+    cr_assert_str_eq(state.dialog.form.fields[1].value, "2026-04-01");
     cancel_dialog(&state);
     execute_shell_command(&state, "driver list");
     execute_shell_command(&state, "driver search --text Duplicate");
@@ -752,14 +752,17 @@ Test(tui_command_parity, body_routes_share_window_navigation_dialogs_and_confirm
         cr_assert_eq(window.pending, command.pending, "%s", route->name);
         cr_assert_str_eq(window.dialog.title, command.dialog.title, "%s", route->name);
         cr_assert_str_eq(window.dialog.message, command.dialog.message, "%s", route->name);
-        cr_assert_eq(window.dialog.field_count, command.dialog.field_count, "%s", route->name);
-        for (unsigned field = 0; field < window.dialog.field_count; ++field) {
-            cr_assert_str_eq(window.dialog.fields[field].label, command.dialog.fields[field].label,
-                             "%s", route->name);
-            cr_assert_str_eq(window.dialog.fields[field].value, command.dialog.fields[field].value,
-                             "%s", route->name);
-            cr_assert_eq(window.dialog.fields[field].required,
-                         command.dialog.fields[field].required, "%s", route->name);
+        if (window.dialog.kind == APL_TUI_DIALOG_FORM) {
+            cr_assert_eq(window.dialog.form.field_count, command.dialog.form.field_count, "%s",
+                         route->name);
+            for (unsigned field = 0; field < window.dialog.form.field_count; ++field) {
+                cr_assert_str_eq(window.dialog.form.fields[field].label,
+                                 command.dialog.form.fields[field].label, "%s", route->name);
+                cr_assert_str_eq(window.dialog.form.fields[field].value,
+                                 command.dialog.form.fields[field].value, "%s", route->name);
+                cr_assert_eq(window.dialog.form.fields[field].required,
+                             command.dialog.form.fields[field].required, "%s", route->name);
+            }
         }
         free_shell(&command);
         free_shell(&window);
