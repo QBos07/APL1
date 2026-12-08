@@ -56,14 +56,53 @@ Test(app_lifecycle, start_and_stop_with_temporary_database)
     cr_assert_eq(apl_db_current_version(&app.db, &version, &err), APL_OK);
     cr_assert_eq(version, 27);
 
+    apl_app_database_info info = {};
+    cr_assert_eq(apl_app_database_information(&app, &info, &err), APL_OK);
+    cr_assert(info.open);
+    cr_assert_str_eq(info.path, path);
+    cr_assert_eq(info.schema_version, version);
+    cr_assert_eq(info.expected_schema_version, (size_t)version);
+    cr_assert_str_eq(info.runtime_version, sqlite3_libversion());
+
+    cr_assert_eq(
+        sqlite3_exec(app.db.handle, "DROP TABLE apl_schema_migrations", nullptr, nullptr, nullptr),
+        SQLITE_OK);
+    /* A missing version table reports an unmigrated schema, not a closed connection. */
+    cr_assert_eq(apl_app_database_information(&app, &info, &err), APL_OK);
+    cr_assert(info.open);
+    cr_assert_eq(info.schema_version, 0);
+
     apl_app_stop(&app);
     cr_assert_null(apl_db_handle(&app.db));
+    cr_assert_eq(apl_app_database_information(&app, &info, &err), APL_OK);
+    cr_assert_not(info.open);
+    cr_assert_null(info.path);
+    cr_assert_eq(info.schema_version, 0);
+    cr_assert_eq(info.expected_schema_version, (size_t)version);
 
     /* The database file survives cleanup; it is user data, not test state. */
     cr_assert_eq(access(path, F_OK), 0);
 
     apl_error_init(&err);
     cr_assert_eq(apl_test_remove_temp_dir(dir, &err), APL_OK);
+}
+
+Test(app_lifecycle, database_information_validates_arguments_and_preserves_metadata_on_error)
+{
+    apl_error error;
+    apl_error_init(&error);
+    apl_app app = {};
+    apl_app_database_info info = {};
+    cr_assert_eq(apl_app_database_information(nullptr, &info, &error), APL_ERR_INVALID_ARGUMENT);
+    cr_assert_eq(apl_app_database_information(&app, nullptr, &error), APL_ERR_INVALID_ARGUMENT);
+    cr_assert_eq(apl_db_open(&app.db, ":memory:", &error), APL_OK);
+    cr_assert_eq(sqlite3_exec(app.db.handle, "CREATE TABLE apl_schema_migrations (wrong INTEGER)",
+                              nullptr, nullptr, nullptr),
+                 SQLITE_OK);
+    cr_assert_eq(apl_app_database_information(&app, &info, &error), APL_ERR_DB_QUERY);
+    cr_assert(info.open);
+    cr_assert_gt(info.expected_schema_version, 0);
+    apl_app_stop(&app);
 }
 
 Test(app_lifecycle, explicit_path_without_parent_directory_fails_without_leak)

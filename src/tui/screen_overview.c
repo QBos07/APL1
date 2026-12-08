@@ -99,7 +99,7 @@ static void load_event_overview(const apl_app *const app, const int64_t team_id,
         }
         (void)snprintf(value, size, "%s %s", events[index].date, events[index].name);
     }
-    apl_event_repository_free_list(events);
+    apl_event_service_free_list(events);
 }
 
 void load_active_overview(shell_state *const state)
@@ -218,7 +218,7 @@ static void load_team_summary(const apl_app *const app, overview_team_summary *c
     } else {
         apl_text_copy(summary->events, sizeof(summary->events), "n/a");
     }
-    apl_event_repository_free_list(events);
+    apl_event_service_free_list(events);
 }
 
 void load_all_teams_overview(shell_state *const state)

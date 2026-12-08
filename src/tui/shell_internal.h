@@ -28,7 +28,6 @@
 #include "app/season_service.h"
 #include "app/team_service.h"
 #include "app/version.h"
-#include "db/outcome_correction_repository.h"
 #include "core/util.h"
 #include "domain/ledger.h"
 #include "domain/money.h"

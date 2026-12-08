@@ -7,7 +7,8 @@ Notcurses.
 Rules:
 
 - Calls application services for business operations; never executes SQL.
-  Existing direct repository reads and metadata access are documented in
+  Read queries, database metadata, and list cleanup also use application APIs;
+  the boundary is checked by CTest. See
   [Architecture and layers](../../docs/architecture.md#build-dependencies).
 - Keeps drawing/input logic out of the lifecycle module.
 - Layout geometry is pure (`layout.h`): it computes the window bar, tab rail,

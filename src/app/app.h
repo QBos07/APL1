@@ -53,4 +53,20 @@ apl_status apl_app_start(apl_app *app, const apl_app_config *config, apl_error *
  * value; each successful stop runs exactly once. */
 void apl_app_stop(apl_app *app);
 
+typedef struct apl_app_database_info {
+    bool open;
+    /** Borrowed until the application is stopped; nullptr when unavailable. */
+    const char *path;
+    int schema_version;
+    size_t expected_schema_version;
+    /** Process-lifetime SQLite runtime version string. */
+    const char *runtime_version;
+} apl_app_database_info;
+
+/** Read database metadata without exposing persistence operations to callers.
+ * A closed application is valid. On a schema-read failure, connection/path
+ * metadata is still populated. A null application or output is invalid. */
+apl_status apl_app_database_information(const apl_app *app, apl_app_database_info *out,
+                                        apl_error *error);
+
 #endif /* APL_APP_APP_H */

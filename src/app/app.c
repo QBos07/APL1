@@ -70,3 +70,19 @@ void apl_app_stop(apl_app *const app)
     apl_db_close(&app->db); /* documented no-op on a closed connection */
     app->db_open = false;
 }
+
+apl_status apl_app_database_information(const apl_app *const app, apl_app_database_info *const out,
+                                        apl_error *const error)
+{
+    if (app == nullptr || out == nullptr) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT,
+                      "database information arguments are nullptr");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    *out = (apl_app_database_info){};
+    (void)apl_db_migrations_list(&out->expected_schema_version);
+    out->runtime_version = sqlite3_libversion();
+    out->open = apl_db_handle(&app->db) != nullptr;
+    out->path = apl_db_filename(&app->db);
+    return out->open ? apl_db_current_version(&app->db, &out->schema_version, error) : APL_OK;
+}

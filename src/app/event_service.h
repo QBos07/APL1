@@ -22,4 +22,7 @@ apl_status apl_session_service_update(const apl_app *app, int64_t team_id, int64
 apl_status apl_event_service_search(const apl_app *app, const apl_event_filter *filter,
                                     apl_event **out, size_t *count, apl_error *error);
 
+/** Release a list returned by apl_event_service_search; nullptr is safe. */
+void apl_event_service_free_list(apl_event *events);
+
 #endif

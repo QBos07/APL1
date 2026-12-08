@@ -45,14 +45,12 @@ apply domain rules and coordinate repositories, and repositories execute SQL.
 SQLite or Notcurses dependency; `db` never draws or handles terminal input;
 `app` does not initialize or render Notcurses.
 
-The CMake dependencies expose lower-layer headers transitively, so these
-boundaries also depend on code review rather than strict header isolation.
-There are existing presentation-to-persistence exceptions:
-`shell.c` reads database path/schema metadata for Settings, and `screen_events.c`
-reads existing outcomes and a season directly through repositories. TUI code
-also uses repository list-release functions. These do not execute SQL in the
-TUI, but mean the current implementation is not a strict service-only boundary.
-New business operations should go through application services.
+The CMake dependencies and some application headers expose lower-layer headers
+and types transitively; this is not strict header isolation. Presentation uses
+application APIs for database metadata, outcome/history reads, and list release
+as well as business writes. The `apl1_tui_layer_boundary` CTest check rejects
+direct persistence includes/calls and application database-member access in TUI
+sources. Code review must still ensure new business operations use services.
 
 ## Startup and shutdown
 

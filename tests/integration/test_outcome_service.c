@@ -66,6 +66,19 @@ Test(outcome_service, validation_duplicate_edit_and_rollback)
     cr_assert_eq(saved.laps, 0);
     cr_assert_not(saved.has_status);
     cr_assert_not(saved.has_finish_position);
+    apl_outcome *listed = nullptr;
+    size_t listed_count = 0;
+    cr_assert_eq(
+        apl_outcome_service_list(&app, team.id, event.id, session.id, &listed, &listed_count, &err),
+        APL_OK);
+    cr_assert_eq(listed_count, 1);
+    cr_assert_eq(listed[0].id, saved.id);
+    apl_outcome_service_free_list(listed);
+    cr_assert_eq(apl_outcome_service_list(&app, other_team.id, event.id, session.id, &listed,
+                                          &listed_count, &err),
+                 APL_OK);
+    cr_assert_eq(listed_count, 0);
+    apl_outcome_service_free_list(listed);
     int64_t id = saved.id;
     cr_assert_eq(apl_outcome_service_save(&app, APL_OUTCOME_CREATE, &input, &saved, &err),
                  APL_ERR_CONFLICT);
@@ -77,10 +90,16 @@ Test(outcome_service, validation_duplicate_edit_and_rollback)
     apl_outcome_correction *history = nullptr;
     size_t history_count = 0;
     cr_assert_eq(apl_outcome_service_save(&app, APL_OUTCOME_EDIT, &input, &saved, &err), APL_OK);
-    cr_assert_eq(apl_outcome_correction_list(&app.db, team.id, id, &history, &history_count, &err),
+    cr_assert_eq(apl_outcome_service_history(&app, team.id, id, &history, &history_count, &err),
                  APL_OK);
     cr_assert_eq(history_count, 1);
-    apl_outcome_correction_free_list(history);
+    cr_assert_eq(history[0].outcome_id, id);
+    apl_outcome_service_free_history(history);
+    cr_assert_eq(
+        apl_outcome_service_history(&app, other_team.id, id, &history, &history_count, &err),
+        APL_OK);
+    cr_assert_eq(history_count, 0);
+    apl_outcome_service_free_history(history);
     cr_assert_eq(
         sqlite3_exec(app.db.handle, "DELETE FROM outcome_corrections", nullptr, nullptr, nullptr) &
             0xff,
@@ -164,6 +183,29 @@ Test(outcome_service, validation_duplicate_edit_and_rollback)
     cr_assert_eq(count, 0);
     apl_outcome_repository_free_list(rows);
     cr_assert_eq(apl_test_db_close(&db, &err), APL_OK);
+}
+
+Test(outcome_service, read_operations_reject_null_application_and_invalid_scope)
+{
+    apl_error error;
+    apl_error_init(&error);
+    apl_outcome *outcomes = nullptr;
+    apl_outcome_correction *history = nullptr;
+    size_t count = 0;
+    cr_assert_eq(apl_outcome_service_list(nullptr, 1, 1, 1, &outcomes, &count, &error),
+                 APL_ERR_INVALID_ARGUMENT);
+    cr_assert_eq(apl_outcome_service_history(nullptr, 1, 1, &history, &count, &error),
+                 APL_ERR_INVALID_ARGUMENT);
+    apl_test_db db = {};
+    cr_assert_eq(apl_test_db_open(&db, &error), APL_OK);
+    apl_app app = {.db = db.connection};
+    cr_assert_eq(apl_outcome_service_list(&app, 0, 1, 1, &outcomes, &count, &error),
+                 APL_ERR_INVALID_ARGUMENT);
+    cr_assert_eq(apl_outcome_service_history(&app, 0, 1, &history, &count, &error),
+                 APL_ERR_INVALID_ARGUMENT);
+    apl_outcome_service_free_list(nullptr);
+    apl_outcome_service_free_history(nullptr);
+    cr_assert_eq(apl_test_db_close(&db, &error), APL_OK);
 }
 
 Test(outcome_service, batch_validates_all_rows_and_rolls_back_writes)

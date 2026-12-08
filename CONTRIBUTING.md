@@ -155,7 +155,7 @@ checks added during foundation hardening.
 ## Boundaries recap
 
 See [Architecture and layers](docs/architecture.md) for the implemented module
-dependencies, request flow, and existing boundary exceptions.
+dependencies, request flow, and boundary checks.
 
 - Keep Notcurses out of business-logic tests; keep SQL inside `src/db`.
 - Menus/commands must go through the same use cases; never bypass them from TUI

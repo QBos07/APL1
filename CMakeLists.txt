@@ -56,6 +56,13 @@ endif()
 if(BUILD_TESTING)
     include(CriterionDependency)
 
+    add_test(
+        NAME apl1_tui_layer_boundary
+        COMMAND ${CMAKE_COMMAND}
+            -DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/architecture/check_tui_boundary.cmake
+    )
+
     add_library(apl_test_support STATIC
         tests/support/db_fixture.c
         tests/support/test_support.c

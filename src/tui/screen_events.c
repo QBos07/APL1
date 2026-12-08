@@ -2,8 +2,6 @@
 
 #include <errno.h>
 
-#include "db/season_repository.h"
-
 static void line_value(char *out, size_t size, bool present, int value);
 
 static void open_summary_filter(shell_state *const state)
@@ -96,8 +94,8 @@ static bool prompt_outcome_conflict(shell_state *const state, const apl_outcome 
     size_t count = 0;
     apl_error error;
     apl_error_init(&error);
-    if (apl_outcome_repository_list(&state->app->db, input->team_id, input->event_id,
-                                    input->session_id, &existing, &count, &error) != APL_OK)
+    if (apl_outcome_service_list(state->app, input->team_id, input->event_id, input->session_id,
+                                 &existing, &count, &error) != APL_OK)
         return false;
     int64_t existing_id = 0;
     for (size_t i = 0; i < count; ++i) {
@@ -106,7 +104,7 @@ static bool prompt_outcome_conflict(shell_state *const state, const apl_outcome 
             break;
         }
     }
-    apl_outcome_repository_free_list(existing);
+    apl_outcome_service_free_list(existing);
     if (existing_id == 0)
         return false;
     state->outcome_conflict_id = existing_id;
@@ -382,8 +380,8 @@ void open_event_form(shell_state *const state, const bool edit)
         apl_season record = {};
         apl_error error;
         apl_error_init(&error);
-        if (apl_season_repository_get(&state->app->db, active_team_id(state), event->season_id,
-                                      &record, &error) != APL_OK) {
+        if (apl_season_service_get(state->app, active_team_id(state), event->season_id, &record,
+                                   &error) != APL_OK) {
             show_error_dialog(state, &error);
             return;
         }
@@ -493,7 +491,7 @@ apl_status load_race_events(shell_state *const state, apl_error *const error)
     }
     if (status != APL_OK)
         return status;
-    apl_event_repository_free_list(state->race_events);
+    apl_event_service_free_list(state->race_events);
     state->race_events = events;
     state->race_event_count = count;
     apl_tui_list_set_count(&state->list, count);
@@ -1004,14 +1002,14 @@ void handle_events_input(shell_state *const state, const uint32_t id)
         }
         apl_outcome_correction *history = nullptr;
         size_t count = 0;
-        if (apl_outcome_correction_list(&state->app->db, active_team_id(state), row->outcome.id,
+        if (apl_outcome_service_history(state->app, active_team_id(state), row->outcome.id,
                                         &history, &count, &error) != APL_OK) {
             show_error_dialog(state, &error);
             return;
         }
         state->outcome_return_index = state->list.selected;
         state->outcome_return_offset = state->list.offset;
-        apl_outcome_correction_free_list(state->outcome_corrections);
+        apl_outcome_service_free_history(state->outcome_corrections);
         state->outcome_corrections = history;
         state->outcome_correction_count = count;
         state->outcome_history_offset = 0;

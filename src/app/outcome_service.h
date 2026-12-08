@@ -3,6 +3,7 @@
 
 #include "app/app.h"
 #include "db/outcome_repository.h"
+#include "db/outcome_correction_repository.h"
 
 typedef enum apl_outcome_save_mode {
     APL_OUTCOME_CREATE,
@@ -27,5 +28,17 @@ apl_status apl_outcome_service_save_batch(const apl_app *app, const apl_outcome_
  * existing outcome. Optional blank text is converted to missing. */
 apl_status apl_outcome_service_save(const apl_app *app, apl_outcome_save_mode mode,
                                     const apl_outcome *input, apl_outcome *out, apl_error *error);
+
+/** Team/event/session-scoped outcomes. Release with the matching service helper. */
+apl_status apl_outcome_service_list(const apl_app *app, int64_t team_id, int64_t event_id,
+                                    int64_t session_id, apl_outcome **out, size_t *count,
+                                    apl_error *error);
+void apl_outcome_service_free_list(apl_outcome *outcomes);
+
+/** Team-scoped correction history in insertion order. */
+apl_status apl_outcome_service_history(const apl_app *app, int64_t team_id, int64_t outcome_id,
+                                       apl_outcome_correction **out, size_t *count,
+                                       apl_error *error);
+void apl_outcome_service_free_history(apl_outcome_correction *history);
 
 #endif

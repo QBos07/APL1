@@ -16,7 +16,6 @@
 #include "app/season_service.h"
 #include "app/team_service.h"
 #include "app/version.h"
-#include "db/migrations.h"
 #include "domain/ledger.h"
 #include "domain/record.h"
 #include "tui/action.h"
@@ -159,26 +158,20 @@ static void show_reference_dialog(shell_state *const state, const char *const ti
     state->dialog.message_wrap = wrap;
 }
 
-static size_t latest_schema_version(void)
-{
-    size_t count = 0;
-    (void)apl_db_migrations_list(&count);
-    return count; /* Compiled migrations are contiguous and start at 1. */
-}
-
 static void show_database_information(shell_state *const state)
 {
-    const apl_db_connection *const db = state->app != nullptr ? &state->app->db : nullptr;
-    const char *const path = apl_db_filename(db);
-    const bool open = apl_db_handle(db) != nullptr;
-    const size_t expected = latest_schema_version();
     char message[APL_TUI_DIALOG_MESSAGE_MAX];
-    int version = 0;
     apl_error error;
     apl_error_init(&error);
+    apl_app_database_info info = {};
+    const apl_status info_status = apl_app_database_information(state->app, &info, &error);
+    const bool open = info.open;
+    const char *const path = info.path;
+    const size_t expected = info.expected_schema_version;
+    const int version = info.schema_version;
     if (!open) {
         (void)snprintf(message, sizeof(message), "Schema version:\nUnavailable\n\nPath:\n");
-    } else if (apl_db_current_version(db, &version, &error) != APL_OK) {
+    } else if (info_status != APL_OK) {
         (void)snprintf(message, sizeof(message), "Schema version:\nUnavailable: %s\n\nPath:\n",
                        apl_error_message(&error));
     } else {
@@ -326,11 +319,15 @@ void handle_menu_action(shell_state *const state, const apl_tui_menu_action acti
     }
     case APL_TUI_MENU_ACTION_VERSION: {
         char message[512];
+        apl_app_database_info info = {};
+        (void)apl_app_database_information(state->app, &info, nullptr);
         (void)snprintf(message, sizeof(message),
                        "Application\n%s %s\nBuild: %s\nSchema support: %zu\n\n"
                        "Runtime libraries\nSQLite: %s\nNotcurses: %s",
                        apl1_application_name(), apl1_version_string(), apl1_build_type(),
-                       latest_schema_version(), sqlite3_libversion(), notcurses_version());
+                       info.expected_schema_version,
+                       info.runtime_version != nullptr ? info.runtime_version : "Unavailable",
+                       notcurses_version());
         show_reference_dialog(state, "Version information", message, APL_TUI_MESSAGE_WORDS);
         return;
     }

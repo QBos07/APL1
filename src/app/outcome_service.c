@@ -11,6 +11,43 @@
 #include "db/outcome_correction_repository.h"
 #include "db/session_repository.h"
 
+apl_status apl_outcome_service_list(const apl_app *const app, const int64_t team_id,
+                                    const int64_t event_id, const int64_t session_id,
+                                    apl_outcome **const out, size_t *const count,
+                                    apl_error *const error)
+{
+    if (app == nullptr) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "application is nullptr");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    return apl_use_case_with_context(
+        apl_outcome_repository_list(&app->db, team_id, event_id, session_id, out, count, error),
+        "cannot list outcomes", error);
+}
+
+void apl_outcome_service_free_list(apl_outcome *const outcomes)
+{
+    apl_outcome_repository_free_list(outcomes);
+}
+
+apl_status apl_outcome_service_history(const apl_app *const app, const int64_t team_id,
+                                       const int64_t outcome_id, apl_outcome_correction **const out,
+                                       size_t *const count, apl_error *const error)
+{
+    if (app == nullptr) {
+        apl_error_set(error, APL_ERR_INVALID_ARGUMENT, "application is nullptr");
+        return APL_ERR_INVALID_ARGUMENT;
+    }
+    return apl_use_case_with_context(
+        apl_outcome_correction_list(&app->db, team_id, outcome_id, out, count, error),
+        "cannot load outcome history", error);
+}
+
+void apl_outcome_service_free_history(apl_outcome_correction *const history)
+{
+    apl_outcome_correction_free_list(history);
+}
+
 /* Reject overlong encodings, surrogates, and code points above U+10FFFF. */
 static bool valid_utf8(const unsigned char *p)
 {

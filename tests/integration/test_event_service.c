@@ -35,6 +35,14 @@ Test(event_service, validates_references_preserves_links_and_rolls_back_failures
         apl_event_service_create(&app, a.id, 0, " Event ", "2026-03-01", "Place", "", &event, &err),
         APL_OK);
     const int64_t event_id = event.id;
+    apl_event *events = nullptr;
+    size_t event_count = 0;
+    const apl_event_filter filter = {.team_id = a.id};
+    cr_assert_eq(apl_event_service_search(&app, &filter, &events, &event_count, &err), APL_OK);
+    cr_assert_eq(event_count, 1);
+    cr_assert_eq(events[0].id, event_id);
+    apl_event_service_free_list(events);
+    apl_event_service_free_list(nullptr);
     apl_event_session session = {};
     cr_assert_eq(apl_session_service_create(&app, b.id, event_id, "Race", &session, &err),
                  APL_ERR_NOT_FOUND);

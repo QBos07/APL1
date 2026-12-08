@@ -18,6 +18,11 @@ apl_status apl_event_service_search(const apl_app *const app, const apl_event_fi
     }
     return apl_event_repository_search(&app->db, filter, out, count, error);
 }
+void apl_event_service_free_list(apl_event *const events)
+{
+    apl_event_repository_free_list(events);
+}
+
 /* Validate without changing entered text. The repository stores the same bytes. */
 static apl_status validate_event(const int64_t season_id, const char *const name,
                                  const char *const date, const char *const location,
