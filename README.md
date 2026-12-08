@@ -211,6 +211,9 @@ an existing database with a newer version of apl1.
 
 ## Design boundaries
 
+See [Architecture and layers](docs/architecture.md) for the module map,
+dependency flow, startup lifecycle, and transaction/ownership boundaries.
+
 - SQLite is the local source of truth; normal operation is offline.
 - Menu actions and commands must share the same business logic and validation.
 - User-entered records are distinct from derived totals and reports.

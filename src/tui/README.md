@@ -6,7 +6,9 @@ Notcurses.
 
 Rules:
 
-- Calls application/domain/db use cases; never bypasses them with direct SQL.
+- Calls application services for business operations; never executes SQL.
+  Existing direct repository reads and metadata access are documented in
+  [Architecture and layers](../../docs/architecture.md#build-dependencies).
 - Keeps drawing/input logic out of the lifecycle module.
 - Layout geometry is pure (`layout.h`): it computes the window bar, tab rail,
   team-switcher strip, body, status bar, and dialog rectangle without a

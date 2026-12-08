@@ -1,7 +1,11 @@
 # src/app/
 
-Application and use-case coordination. Composes database setup, migration, TUI
-lifecycle, and domain operations into the application's startup/shutdown flow.
+Application and use-case coordination. Owns database setup, migration, and
+shutdown, and coordinates domain operations and repositories. `src/main.c`
+composes this lifecycle with the separate TUI lifecycle.
+
+See [Architecture and layers](../../docs/architecture.md) for the full dependency
+map and request flow.
 
 Business rules live in `src/domain`; SQL lives in `src/db`; drawing/input lives in
 `src/tui`. `src/app` coordinates them without reimplementing their logic.
