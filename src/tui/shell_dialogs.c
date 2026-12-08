@@ -918,12 +918,12 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         const unsigned field = money_form_error_field(&error);
         close_shell_dialog(state);
         open_money_entry_dialog(state, state->pending_ledger_kind);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 0, state->pending_amount);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 1, state->pending_date);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 2, state->pending_category);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 3, state->pending_description);
+        apl_tui_dialog_set_field_value(&state->dialog, 0, state->pending_amount);
+        apl_tui_dialog_set_field_value(&state->dialog, 1, state->pending_date);
+        apl_tui_dialog_set_field_value(&state->dialog, 2, state->pending_category);
+        apl_tui_dialog_set_field_value(&state->dialog, 3, state->pending_description);
         if (state->pending_ledger_kind != APL_LEDGER_KIND_OPENING_BALANCE) {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 4, state->pending_project);
+            apl_tui_dialog_set_field_value(&state->dialog, 4, state->pending_project);
         }
         apl_tui_dialog_set_field_error(&state->dialog, field, apl_error_message(&error));
         return;
@@ -971,12 +971,12 @@ void handle_dialog_input(shell_state *const state, const ncinput *const input)
         const bool edit = state->dialog_record_id > 0;
         close_shell_dialog(state);
         open_budget_form(state, edit);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 0, state->pending_start);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 1, state->pending_end);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 2, state->pending_category);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 3, state->pending_amount);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 4, state->pending_budget_project);
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 5, state->pending_notes);
+        apl_tui_dialog_set_field_value(&state->dialog, 0, state->pending_start);
+        apl_tui_dialog_set_field_value(&state->dialog, 1, state->pending_end);
+        apl_tui_dialog_set_field_value(&state->dialog, 2, state->pending_category);
+        apl_tui_dialog_set_field_value(&state->dialog, 3, state->pending_amount);
+        apl_tui_dialog_set_field_value(&state->dialog, 4, state->pending_budget_project);
+        apl_tui_dialog_set_field_value(&state->dialog, 5, state->pending_notes);
         apl_tui_dialog_set_field_error(&state->dialog, field, apl_error_message(&error));
         return;
     }

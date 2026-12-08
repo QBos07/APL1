@@ -407,7 +407,7 @@ void format_history_change(const apl_activity_event *const event,
                    unchanged ? " (unchanged)" : "", before, after);
 }
 
-void draw_history_list(shell_state *const state)
+void draw_history_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {

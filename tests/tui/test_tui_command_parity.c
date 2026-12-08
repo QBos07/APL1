@@ -416,6 +416,13 @@ Test(tui_command_parity, reference_commands_preserve_team_scope_and_cancel_destr
     cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_DRIVER_PICKER);
     cr_assert_eq(state.dialog.choice.option_count, 2);
     cancel_dialog(&state);
+    execute_shell_command(&state, "driver show Dup");
+    cr_assert_eq(state.dialog_context, SHELL_DIALOG_CONTEXT_DRIVER_PICKER);
+    cr_assert_eq(state.dialog.choice.option_count, 2);
+    cancel_dialog(&state);
+    execute_shell_command(&state, "driver show Unrel");
+    cr_assert_eq(state.screen, SHELL_SCREEN_PERSON_DETAIL);
+    cr_assert_str_eq(state.driver_detail.name, "Unrelated");
     execute_shell_command(&state, "membership add --driver 1 --start 2026-02-01 --role Race");
     apl_membership foreign = {};
     cr_assert_eq(apl_membership_service_create(&app, other.id, 1, "2026-03-01", "", "Reserve", "",

@@ -58,15 +58,8 @@ apl_status apl_app_start(apl_app *const app, const apl_app_config *const config,
     }
 
     const apl_status status = start_database(&app->db, config, error);
-    if (status != APL_OK) {
-        /* Nothing beyond the connection was opened; the connection is
-         * closed by start_database on a migration failure and was never
-         * opened on a path/open failure. */
-        app->db_open = false;
-        return status;
-    }
-    app->db_open = true;
-    return APL_OK;
+    app->db_open = status == APL_OK;
+    return status;
 }
 
 void apl_app_stop(apl_app *const app)

@@ -35,7 +35,7 @@ typedef struct apl_db_migration {
     const char *sql;
 } apl_db_migration;
 
-/** Apply the compiled-in production migrations (apl_db_migrations list). */
+/** Apply all missing compiled-in production migrations at application startup. */
 apl_status apl_db_migrate(const apl_db_connection *connection, apl_error *error);
 
 /** Run a caller-supplied migration list. Production callers use
@@ -51,9 +51,5 @@ apl_status apl_db_current_version(const apl_db_connection *connection, int *out_
 
 /** The compiled-in production migration list (see migrations_list.c). */
 const apl_db_migration *apl_db_migrations_list(size_t *out_count);
-
-/** Apply all missing compiled-in production migrations. This is the entry
- *  point used by application startup. */
-apl_status apl_db_migrate(const apl_db_connection *connection, apl_error *error);
 
 #endif /* APL_DB_MIGRATIONS_H */

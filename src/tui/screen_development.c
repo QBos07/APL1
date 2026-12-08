@@ -176,7 +176,7 @@ void build_project_filter_bar(const shell_state *const state, char *const out,
     append_filter_button(out, out_size, &cursor, starts, ends, 4, "Clear");
 }
 
-void draw_project_list(shell_state *const state)
+void draw_project_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -234,7 +234,7 @@ void draw_project_list(shell_state *const state)
     }
 }
 
-void draw_project_detail(shell_state *const state)
+void draw_project_detail(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -600,7 +600,7 @@ apl_status project_resolve_title(shell_state *const state, const char *const tex
         apl_error_set_field(error, APL_FIELD_PROJECT);
         return APL_ERR_INVALID_ARGUMENT;
     }
-    apl_project_filter filter = {.team_id = team_id, .include_archived = true};
+    const apl_project_filter filter = {.team_id = team_id, .include_archived = true};
     apl_project *projects = nullptr;
     size_t count = 0;
     result = apl_project_service_list(state->app, &filter, &projects, &count, error);

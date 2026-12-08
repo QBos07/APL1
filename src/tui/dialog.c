@@ -22,7 +22,7 @@ void apl_tui_dialog_open_confirm(apl_tui_dialog *const dialog, const char *const
     if (dialog == nullptr) {
         return;
     }
-    *dialog = (apl_tui_dialog){.kind = APL_TUI_DIALOG_CONFIRM, .focus = 0};
+    *dialog = (apl_tui_dialog){.kind = APL_TUI_DIALOG_CONFIRM};
     apl_text_copy(dialog->title, sizeof(dialog->title), title);
     apl_text_copy(dialog->message, sizeof(dialog->message), message);
 }
@@ -33,7 +33,7 @@ void apl_tui_dialog_open_error(apl_tui_dialog *const dialog, const char *const t
     if (dialog == nullptr) {
         return;
     }
-    *dialog = (apl_tui_dialog){.kind = APL_TUI_DIALOG_ERROR, .focus = 0};
+    *dialog = (apl_tui_dialog){.kind = APL_TUI_DIALOG_ERROR};
     apl_text_copy(dialog->title, sizeof(dialog->title), title);
     apl_text_copy(dialog->message, sizeof(dialog->message), message);
 }
@@ -145,22 +145,8 @@ bool apl_tui_dialog_active(const apl_tui_dialog *const dialog)
     return dialog != nullptr && dialog->kind != APL_TUI_DIALOG_NONE;
 }
 
-static unsigned option_count_enabled(const apl_tui_dialog *const dialog)
-{
-    unsigned count = 0;
-    for (unsigned index = 0; index < dialog->choice.option_count; ++index) {
-        if (dialog->choice.options[index].enabled) {
-            ++count;
-        }
-    }
-    return count;
-}
-
 static void move_choice_focus(apl_tui_dialog *const dialog, const int delta)
 {
-    if (dialog->choice.option_count == 0 || option_count_enabled(dialog) == 0) {
-        return;
-    }
     const int count = (int)dialog->choice.option_count;
     int index = (int)dialog->focus;
     for (int step = 0; step < count; ++step) {
@@ -312,7 +298,6 @@ static void set_validation_message(apl_tui_dialog *const dialog, const char *con
 
 static bool validate_fields(apl_tui_dialog *const dialog)
 {
-    bool valid = true;
     unsigned first_invalid = UINT_MAX;
     for (unsigned index = 0; index < dialog->form.field_count; ++index) {
         apl_tui_dialog_field *const field = &dialog->form.fields[index];
@@ -322,14 +307,14 @@ static bool validate_fields(apl_tui_dialog *const dialog)
             if (first_invalid == UINT_MAX) {
                 first_invalid = index;
             }
-            valid = false;
         }
     }
-    if (!valid) {
+    if (first_invalid != UINT_MAX) {
         set_validation_message(dialog, "Fill in the required field marked above.");
         dialog->focus = first_invalid;
+        return false;
     }
-    return valid;
+    return true;
 }
 
 apl_tui_dialog_result apl_tui_dialog_activate(apl_tui_dialog *const dialog)

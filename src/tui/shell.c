@@ -351,7 +351,7 @@ static unsigned quit_button_start(const unsigned columns)
     return (keys > 7) ? keys - 7 : keys;
 }
 
-static void draw_window_bar(shell_state *const state)
+static void draw_window_bar(const shell_state *const state)
 {
     struct ncplane *const plane = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_WINDOW);
     const apl_tui_layout *const layout = apl_tui_frame_layout(&state->frame);
@@ -380,7 +380,7 @@ static void draw_window_bar(shell_state *const state)
     apl_tui_theme_reset(plane);
 }
 
-static void draw_menu_popup(shell_state *const state)
+static void draw_menu_popup(const shell_state *const state)
 {
     if (!state->menu.open) {
         return;
@@ -473,7 +473,7 @@ static void draw_tab_rail(shell_state *const state)
     apl_tui_theme_reset(rail);
 }
 
-static void draw_team_switcher(shell_state *const state)
+static void draw_team_switcher(const shell_state *const state)
 {
     struct ncplane *const rail = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_TABS);
     const apl_tui_layout *const layout = apl_tui_frame_layout(&state->frame);
@@ -632,7 +632,7 @@ static void format_key_hint_line(const shell_state *const state, char *const out
     (void)snprintf(out, out_size, "Keys: %s", key_hint_actions(state));
 }
 
-static void draw_key_hints(shell_state *const state)
+static void draw_key_hints(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     const apl_tui_layout *const layout = apl_tui_frame_layout(&state->frame);
@@ -1116,13 +1116,14 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
     }
     const bool numeric = text_is_numeric(target);
     const int64_t target_id = numeric ? strtoll(target, nullptr, 10) : 0;
-    size_t matches = 0;
+    size_t exact_count = 0;
+    size_t prefix_count = 0;
     size_t first_exact = SIZE_MAX;
     size_t first_prefix = SIZE_MAX;
     for (size_t index = 0; index < count; ++index) {
         if (numeric) {
             if (drivers[index].id == target_id) {
-                matches = 1;
+                exact_count = 1;
                 first_exact = index;
                 break;
             }
@@ -1132,29 +1133,17 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
             if (first_exact == SIZE_MAX) {
                 first_exact = index;
             }
-            ++matches;
+            ++exact_count;
         } else if (apl_tui_text_starts_with_ci(drivers[index].name, target)) {
             if (first_prefix == SIZE_MAX) {
                 first_prefix = index;
             }
+            ++prefix_count;
         }
     }
-    size_t chosen = SIZE_MAX;
-    if (matches == 1) {
-        chosen = first_exact;
-    } else if (!numeric && matches == 0 && first_prefix != SIZE_MAX) {
-        size_t prefix_count = 0;
-        for (size_t index = 0; index < count; ++index) {
-            if (apl_tui_text_starts_with_ci(drivers[index].name, target) &&
-                !apl_tui_text_equal_ci(drivers[index].name, target)) {
-                ++prefix_count;
-                chosen = index;
-            }
-        }
-        if (prefix_count > 1) {
-            chosen = SIZE_MAX;
-        }
-    }
+    const size_t chosen = exact_count == 1                        ? first_exact
+                          : exact_count == 0 && prefix_count == 1 ? first_prefix
+                                                                  : SIZE_MAX;
 
     if (chosen != SIZE_MAX) {
         const int64_t driver_id = drivers[chosen].id;
@@ -1169,12 +1158,9 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
             }
             state->dialog_driver_id = driver_id;
             state->section = APL_TUI_SECTION_PEOPLE;
-            if (!perform_membership_add(state, action->membership_add.start,
-                                        action->membership_add.end, action->membership_add.role,
-                                        action->membership_add.notes, error)) {
-                return false;
-            }
-            return true;
+            return perform_membership_add(state, action->membership_add.start,
+                                          action->membership_add.end, action->membership_add.role,
+                                          action->membership_add.notes, error);
         }
         if (mode == 2 || mode == 4) {
             return command_open_membership_end(state, driver_id, action->membership_end.end, error);
@@ -1187,10 +1173,10 @@ static bool dispatch_driver_target(shell_state *const state, const char *const t
         return true;
     }
 
-    if (matches > 1 || (!numeric && first_prefix != SIZE_MAX)) {
+    if (exact_count > 1 || prefix_count > 1) {
         size_t candidate_count = 0;
         for (size_t index = 0; index < count; ++index) {
-            const bool match = matches > 1
+            const bool match = exact_count > 1
                                    ? apl_tui_text_equal_ci(drivers[index].name, target)
                                    : apl_tui_text_starts_with_ci(drivers[index].name, target);
             if (match) {
@@ -1341,7 +1327,7 @@ static bool dispatch_car_show(shell_state *const state, const char *const target
 static bool dispatch_project_show(shell_state *const state, const char *const target,
                                   apl_error *const error)
 {
-    apl_project_filter filter = {.team_id = active_team_id(state), .include_archived = true};
+    const apl_project_filter filter = {.team_id = active_team_id(state), .include_archived = true};
     apl_project *projects = nullptr;
     size_t count = 0;
     if (apl_project_service_list(state->app, &filter, &projects, &count, error) != APL_OK) {
@@ -1807,16 +1793,16 @@ void execute_shell_command(shell_state *const state, const char *const line)
         }
         open_project_update_dialog(state);
         if (action.project_log.date[0] != '\0') {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 0, action.project_log.date);
+            apl_tui_dialog_set_field_value(&state->dialog, 0, action.project_log.date);
         }
         if (action.project_log.summary[0] != '\0') {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 1, action.project_log.summary);
+            apl_tui_dialog_set_field_value(&state->dialog, 1, action.project_log.summary);
         }
         if (action.project_log.status[0] != '\0') {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 2, action.project_log.status);
+            apl_tui_dialog_set_field_value(&state->dialog, 2, action.project_log.status);
         }
         if (action.project_log.notes[0] != '\0') {
-            (void)apl_tui_dialog_set_field_value(&state->dialog, 3, action.project_log.notes);
+            apl_tui_dialog_set_field_value(&state->dialog, 3, action.project_log.notes);
         }
         return;
     case APL_TUI_ACTION_LOG_PROJECT_UPDATE_DIRECT:
@@ -1972,7 +1958,7 @@ static void handle_list_mouse(shell_state *const state, const ncinput *const inp
     }
 
     size_t count = 0;
-    int64_t record_id = 0;
+    int64_t record_id;
     if (state->section == APL_TUI_SECTION_PEOPLE) {
         count = state->driver_count;
     } else if (state->section == APL_TUI_SECTION_HISTORY) {
@@ -2210,7 +2196,7 @@ static bool handle_key_hint_mouse(shell_state *const state, const apl_tui_layout
             while (*segment == ' ') {
                 ++segment;
             }
-            uint32_t key = 0;
+            uint32_t key;
             if (strncmp(segment, "Enter ", 6) == 0) {
                 key = NCKEY_ENTER;
             } else if (strncmp(segment, "Esc", 3) == 0 &&

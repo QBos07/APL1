@@ -56,15 +56,8 @@ void apl_tui_focus_cycle(apl_tui_focus *const focus, const int delta)
     if (focus == nullptr || focus->modal || delta == 0) {
         return;
     }
-    const int count = (int)APL_TUI_FOCUS_STATUS + 1;
-    int index = (int)focus->region + delta;
-    while (index < 0) {
-        index += count;
-    }
-    index %= count;
-    if (index > (int)APL_TUI_FOCUS_STATUS) {
-        index = 0;
-    }
+    constexpr int count = APL_TUI_FOCUS_STATUS + 1;
+    const int index = ((int)focus->region + delta % count + count) % count;
     focus->region = (apl_tui_focus_region)index;
 }
 

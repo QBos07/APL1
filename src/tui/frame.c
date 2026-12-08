@@ -96,7 +96,7 @@ static apl_status place_plane(apl_tui_frame *const frame, struct ncplane **const
     }
 
     if (top) {
-        (void)ncplane_move_top(*plane);
+        ncplane_move_top(*plane);
     }
     return APL_OK;
 }

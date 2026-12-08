@@ -350,7 +350,7 @@ void open_driver_choice(shell_state *const state, apl_driver *const drivers, con
     set_status(state, "Up/Down selects; Enter continues; Esc cancels.");
 }
 
-void draw_people_list(shell_state *const state)
+void draw_people_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -420,7 +420,7 @@ void draw_people_list(shell_state *const state)
     }
 }
 
-void draw_person_detail(shell_state *const state)
+void draw_person_detail(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {

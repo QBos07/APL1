@@ -296,7 +296,7 @@ static void draw_team_summary(const shell_state *const state, struct ncplane *co
     draw_overview_line(body, row + 2, width, line);
 }
 
-void draw_overview(shell_state *const state)
+void draw_overview(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {

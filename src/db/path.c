@@ -159,13 +159,12 @@ apl_status apl_db_ensure_parent_directory(const char *const path, apl_error *con
             continue;
         }
 #endif
-        const char separator = *cursor;
         *cursor = '\0';
         const apl_status status = ensure_directory(buffer, error);
         if (status != APL_OK) {
             return status;
         }
-        *cursor = separator;
+        *cursor = '/';
     }
     return APL_OK;
 }

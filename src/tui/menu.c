@@ -126,11 +126,8 @@ void apl_tui_menu_move_group(apl_tui_menu *const menu, const int delta)
     if (menu == nullptr || delta == 0) {
         return;
     }
-    int index = (int)menu->group_focus + delta;
-    while (index < 0) {
-        index += (int)APL_TUI_MENU_GROUP_COUNT;
-    }
-    index %= (int)APL_TUI_MENU_GROUP_COUNT;
+    constexpr int count = APL_TUI_MENU_GROUP_COUNT;
+    const int index = ((int)menu->group_focus + delta % count + count) % count;
     apl_tui_menu_focus_group(menu, (apl_tui_menu_group)index);
 }
 

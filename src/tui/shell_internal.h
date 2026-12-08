@@ -413,7 +413,7 @@ unsigned money_form_error_field(const apl_error *error);
 unsigned budget_form_error_field(const apl_error *error);
 apl_status refresh_active(shell_state *state, apl_error *error);
 void sync_status_context(shell_state *state);
-void draw_overview(shell_state *state);
+void draw_overview(const shell_state *state);
 void load_active_overview(shell_state *state);
 void load_all_teams_overview(shell_state *state);
 unsigned overview_viewport_rows(shell_screen screen, unsigned body_rows);
@@ -463,9 +463,9 @@ apl_status load_picker_teams(shell_state *state, apl_error *error);
 void open_team_picker(shell_state *state);
 void rebuild_team_picker(shell_state *state, bool include_archived);
 void finish_team_picker(shell_state *state, apl_tui_dialog_result result);
-void draw_welcome(shell_state *state);
-void draw_team_list(shell_state *state);
-void draw_team_detail(shell_state *state);
+void draw_welcome(const shell_state *state);
+void draw_team_list(const shell_state *state);
+void draw_team_detail(const shell_state *state);
 void open_selected_detail(shell_state *state);
 void handle_list_input(shell_state *state, uint32_t id);
 void handle_detail_input(shell_state *state, uint32_t id);
@@ -491,8 +491,8 @@ bool open_current_membership_end(shell_state *state, const char *end, apl_error 
 void open_person_detail(shell_state *state, apl_driver driver);
 void finish_driver_picker(shell_state *state, apl_tui_dialog_result result);
 void open_driver_choice(shell_state *state, apl_driver *drivers, size_t count, int mode);
-void draw_people_list(shell_state *state);
-void draw_person_detail(shell_state *state);
+void draw_people_list(const shell_state *state);
+void draw_person_detail(const shell_state *state);
 void open_selected_person(shell_state *state);
 void handle_people_list_input(shell_state *state, uint32_t id);
 void handle_person_detail_input(shell_state *state, uint32_t id);
@@ -515,10 +515,10 @@ bool perform_car_create(shell_state *state, const char *label, const char *chass
 bool perform_car_update(shell_state *state, const char *label, const char *chassis,
                         const char *notes, apl_error *error);
 void perform_car_archive(shell_state *state, int64_t id, apl_error *error);
-void draw_season_list(shell_state *state);
-void draw_season_detail(shell_state *state);
-void draw_car_list(shell_state *state);
-void draw_car_detail(shell_state *state);
+void draw_season_list(const shell_state *state);
+void draw_season_detail(const shell_state *state);
+void draw_car_list(const shell_state *state);
+void draw_car_detail(const shell_state *state);
 void open_selected_season(shell_state *state);
 void open_selected_car(shell_state *state);
 void handle_season_list_input(shell_state *state, uint32_t id);
@@ -538,7 +538,7 @@ void append_history_filter_button(char *out, size_t out_size, unsigned *cursor, 
 void build_history_filter_bar(const shell_state *state, char *out, size_t out_size,
                               unsigned starts[5], unsigned ends[5]);
 void fit_text_with_ellipsis(char *out, size_t out_size, const char *text, size_t width);
-void draw_history_list(shell_state *state);
+void draw_history_list(const shell_state *state);
 void reload_history_with_status(shell_state *state, const char *message);
 void handle_history_input(shell_state *state, uint32_t id);
 apl_ledger_kind money_filter_kind(unsigned index);
@@ -569,9 +569,9 @@ void build_money_filter_bar(const shell_state *state, char *out, size_t out_size
                             unsigned starts[4], unsigned ends[4]);
 void build_budget_filter_bar(const shell_state *state, char *out, size_t out_size,
                              unsigned starts[4], unsigned ends[4]);
-void draw_money_list(shell_state *state);
-void draw_money_detail(shell_state *state);
-void draw_budget_list(shell_state *state);
+void draw_money_list(const shell_state *state);
+void draw_money_detail(const shell_state *state);
+void draw_budget_list(const shell_state *state);
 void open_money_filter_dialog(shell_state *state);
 void open_selected_money_entry(shell_state *state);
 void open_selected_budget(shell_state *state);
@@ -588,8 +588,8 @@ apl_status load_projects(shell_state *state, int64_t preferred_id, apl_error *er
 apl_status load_project_detail(shell_state *state, int64_t project_id, apl_error *error);
 void open_project_detail(shell_state *state, apl_project project);
 void open_selected_project(shell_state *state);
-void draw_project_list(shell_state *state);
-void draw_project_detail(shell_state *state);
+void draw_project_list(const shell_state *state);
+void draw_project_detail(const shell_state *state);
 void handle_project_list_input(shell_state *state, uint32_t id);
 void handle_project_detail_input(shell_state *state, uint32_t id);
 void build_project_filter_bar(const shell_state *state, char *out, size_t out_size,
@@ -634,11 +634,11 @@ void open_part_unit_detail(shell_state *state, apl_part_unit unit);
 void open_part_type_detail(shell_state *state, apl_part_type type);
 void open_selected_part_unit(shell_state *state);
 void open_linked_part_transaction(shell_state *state);
-void draw_parts_fitment(shell_state *state);
-void draw_part_type_list(shell_state *state);
-void draw_part_type_detail(shell_state *state);
-void draw_part_unit_list(shell_state *state);
-void draw_part_unit_detail(shell_state *state);
+void draw_parts_fitment(const shell_state *state);
+void draw_part_type_list(const shell_state *state);
+void draw_part_type_detail(const shell_state *state);
+void draw_part_unit_list(const shell_state *state);
+void draw_part_unit_detail(const shell_state *state);
 void handle_parts_fitment_input(shell_state *state, uint32_t id);
 void handle_part_type_list_input(shell_state *state, uint32_t id);
 void handle_part_type_detail_input(shell_state *state, uint32_t id);

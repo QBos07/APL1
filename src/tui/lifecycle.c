@@ -72,7 +72,7 @@ static bool interactive_terminal_available(void)
  */
 static void drain_terminal_replies(struct notcurses *const context)
 {
-    struct timespec quiet = {.tv_sec = 0, .tv_nsec = 200000000};
+    const struct timespec quiet = {.tv_nsec = 200000000};
     struct timespec started = {};
     (void)clock_gettime(CLOCK_MONOTONIC, &started);
     for (;;) {

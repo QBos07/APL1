@@ -209,20 +209,18 @@ static const char *const LIFECYCLE_LABELS[] = {"Install", "Remove", "Replace", "
 
 const char *apl_lifecycle_action_code(const apl_lifecycle_action action)
 {
-    const int index = (int)action - (int)APL_LIFECYCLE_INSTALL;
     if (action < APL_LIFECYCLE_INSTALL || action > APL_LIFECYCLE_DISPOSE) {
         return "";
     }
-    return LIFECYCLE_CODES[index];
+    return LIFECYCLE_CODES[action - APL_LIFECYCLE_INSTALL];
 }
 
 const char *apl_lifecycle_action_label(const apl_lifecycle_action action)
 {
-    const int index = (int)action - (int)APL_LIFECYCLE_INSTALL;
     if (action < APL_LIFECYCLE_INSTALL || action > APL_LIFECYCLE_DISPOSE) {
         return "Unknown";
     }
-    return LIFECYCLE_LABELS[index];
+    return LIFECYCLE_LABELS[action - APL_LIFECYCLE_INSTALL];
 }
 
 apl_lifecycle_action apl_lifecycle_action_from_code(const char *const code)
@@ -232,7 +230,7 @@ apl_lifecycle_action apl_lifecycle_action_from_code(const char *const code)
     }
     for (size_t index = 0; index < APL_COUNT_OF(LIFECYCLE_CODES); ++index) {
         if (strcmp(code, LIFECYCLE_CODES[index]) == 0) {
-            return (apl_lifecycle_action)((int)APL_LIFECYCLE_INSTALL + (int)index);
+            return (apl_lifecycle_action)(APL_LIFECYCLE_INSTALL + index);
         }
     }
     return APL_LIFECYCLE_NONE;

@@ -17,17 +17,16 @@ void apl_error_clear(apl_error *const error)
     apl_error_init(error);
 }
 
-void apl_error_setv(apl_error *const error, const apl_status code, const char *fmt, va_list args)
+void apl_error_setv(apl_error *const error, const apl_status code, const char *const fmt,
+                    va_list args)
 {
     if (error == nullptr) {
         return;
     }
-    if (fmt == nullptr) {
-        fmt = "(no description)";
-    }
     error->code = code;
     error->field = APL_FIELD_NONE;
-    (void)vsnprintf(error->message, sizeof(error->message), fmt, args);
+    (void)vsnprintf(error->message, sizeof(error->message),
+                    fmt != nullptr ? fmt : "(no description)", args);
 }
 
 void apl_error_set_field(apl_error *const error, const apl_field field)
@@ -72,10 +71,9 @@ void apl_error_prefix(apl_error *const error, const apl_status code, const char 
 
     if (detail[0] == '\0') {
         apl_error_set(error, code, "%s", context_copy);
-        error->field = field;
-        return;
+    } else {
+        apl_error_set(error, code, "%s: %s", context_copy, detail);
     }
-    apl_error_set(error, code, "%s: %s", context_copy, detail);
     error->field = field;
 }
 

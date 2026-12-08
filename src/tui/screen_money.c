@@ -214,7 +214,7 @@ void open_money_entry_dialog_for_project(shell_state *const state, const apl_led
         return;
     }
     if (kind != APL_LEDGER_KIND_OPENING_BALANCE) {
-        (void)apl_tui_dialog_set_field_value(&state->dialog, 4, project_title);
+        apl_tui_dialog_set_field_value(&state->dialog, 4, project_title);
     }
     set_status(state, "Enter a linked %s for project '%s'; Esc writes nothing.",
                kind == APL_LEDGER_KIND_INCOME ? "income" : "expense", project_title);
@@ -546,7 +546,6 @@ void store_budget_values(shell_state *const state)
                    project != nullptr ? project->value : "");
     (void)snprintf(state->pending_notes, sizeof(state->pending_notes), "%.1023s",
                    notes != nullptr ? notes->value : "");
-    return;
 }
 
 void open_budget_review_dialog(shell_state *const state)
@@ -643,7 +642,7 @@ void build_budget_filter_bar(const shell_state *const state, char *const out, co
     append_filter_button(out, out_size, &cursor, starts, ends, 2, "Clear");
 }
 
-void draw_money_list(shell_state *const state)
+void draw_money_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -734,7 +733,7 @@ void draw_money_list(shell_state *const state)
     }
 }
 
-void draw_money_detail(shell_state *const state)
+void draw_money_detail(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -807,7 +806,7 @@ void draw_money_detail(shell_state *const state)
     }
 }
 
-void draw_budget_list(shell_state *const state)
+void draw_budget_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {

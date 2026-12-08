@@ -120,7 +120,7 @@ apl_status load_part_units(shell_state *const state, const int64_t preferred_id,
     const int64_t team_id = active_team_id(state);
     apl_status status = APL_OK;
     if (team_id > 0) {
-        apl_part_unit_filter filter = {
+        const apl_part_unit_filter filter = {
             .team_id = team_id,
             .include_archived = state->include_archived_part_units,
             .type_id = state->part_unit_type_filter,
@@ -243,7 +243,7 @@ apl_status load_part_unit_detail(shell_state *const state, const int64_t unit_id
     }
     int64_t current_event_id = 0;
     for (size_t index = 0; index < count; ++index) {
-        apl_lifecycle_event *const event = &state->unit_events[index].event;
+        const apl_lifecycle_event *const event = &state->unit_events[index].event;
         if (event->action == APL_LIFECYCLE_INSTALL && event->unit_id == unit_id) {
             state->part_unit_fitment_known = true;
             current_event_id = event->id;
@@ -327,7 +327,7 @@ void open_linked_part_transaction(shell_state *const state)
     set_status_warning(state, "This unit has no linked replacement expense.");
 }
 
-void draw_parts_fitment(shell_state *const state)
+void draw_parts_fitment(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -396,7 +396,7 @@ void draw_parts_fitment(shell_state *const state)
     }
 }
 
-void draw_part_type_list(shell_state *const state)
+void draw_part_type_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -431,7 +431,7 @@ void draw_part_type_list(shell_state *const state)
     }
 }
 
-void draw_part_unit_list(shell_state *const state)
+void draw_part_unit_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -481,7 +481,7 @@ void draw_part_unit_list(shell_state *const state)
     }
 }
 
-void draw_part_unit_detail(shell_state *const state)
+void draw_part_unit_detail(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -538,7 +538,7 @@ void draw_part_unit_detail(shell_state *const state)
         }
     }
     if (has_linked_cost) {
-        apl_ledger_filter filter = {.team_id = active_team_id(state)};
+        const apl_ledger_filter filter = {.team_id = active_team_id(state)};
         apl_error error;
         apl_error_init(&error);
         if (apl_ledger_service_list(state->app, &filter, &team_entries, &team_entry_count,
@@ -769,7 +769,7 @@ void open_part_type_detail(shell_state *const state, const apl_part_type type)
     set_status(state, "e edit | x archive | n add unit | Esc types.");
 }
 
-void draw_part_type_detail(shell_state *const state)
+void draw_part_type_detail(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {

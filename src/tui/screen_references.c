@@ -252,7 +252,7 @@ void perform_car_archive(shell_state *const state, const int64_t id, apl_error *
     set_status_success(state, "Car archived. It remains available for reference/history.");
 }
 
-void draw_season_list(shell_state *const state)
+void draw_season_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -295,7 +295,7 @@ void draw_season_list(shell_state *const state)
     }
 }
 
-void draw_season_detail(shell_state *const state)
+void draw_season_detail(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -334,7 +334,7 @@ void draw_season_detail(shell_state *const state)
     apl_tui_frame_draw_line(body, row++, "Esc back to seasons");
 }
 
-void draw_car_list(shell_state *const state)
+void draw_car_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -370,7 +370,7 @@ void draw_car_list(shell_state *const state)
     }
 }
 
-void draw_car_detail(shell_state *const state)
+void draw_car_detail(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {

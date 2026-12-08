@@ -292,7 +292,7 @@ void finish_team_picker(shell_state *const state, const apl_tui_dialog_result re
     }
 }
 
-void draw_welcome(shell_state *const state)
+void draw_welcome(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -304,7 +304,7 @@ void draw_welcome(shell_state *const state)
     apl_tui_frame_draw_line(body, 6, "Press q to quit.");
 }
 
-void draw_team_list(shell_state *const state)
+void draw_team_list(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
@@ -345,7 +345,7 @@ void draw_team_list(shell_state *const state)
     }
 }
 
-void draw_team_detail(shell_state *const state)
+void draw_team_detail(const shell_state *const state)
 {
     struct ncplane *const body = apl_tui_frame_plane(&state->frame, APL_TUI_REGION_BODY);
     if (body == nullptr) {
