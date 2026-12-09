@@ -331,7 +331,7 @@ void draw_season_detail(const shell_state *const state)
     }
     ++row;
     apl_tui_frame_draw_line(body, row++, "e edit   x archive   s select as current view context");
-    apl_tui_frame_draw_line(body, row++, "Esc back to seasons");
+    apl_tui_frame_draw_line(body, row, "Esc back to seasons");
 }
 
 void draw_car_list(const shell_state *const state)
@@ -402,7 +402,7 @@ void draw_car_detail(const shell_state *const state)
         apl_tui_frame_draw_line(body, row++, line);
     }
     ++row;
-    apl_tui_frame_draw_line(body, row++, "e edit   x archive   Esc back to cars");
+    apl_tui_frame_draw_line(body, row, "e edit   x archive   Esc back to cars");
 }
 
 void open_selected_season(shell_state *const state)

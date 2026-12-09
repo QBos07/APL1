@@ -90,8 +90,9 @@ static apl_status write_outcome(const apl_db_connection *const connection, const
         apl_error_set(error, result, "outcome not found for this team");
     } else {
         const int extended = sqlite3_extended_errcode(db);
+        const unsigned int primary = (unsigned int)rc & 0xffU;
         result = extended == SQLITE_CONSTRAINT_UNIQUE ? APL_ERR_CONFLICT
-                 : (rc & 0xff) == SQLITE_CONSTRAINT   ? APL_ERR_INVALID_ARGUMENT
+                 : primary == SQLITE_CONSTRAINT       ? APL_ERR_INVALID_ARGUMENT
                                                       : APL_ERR_DB_QUERY;
         apl_error_set(error, result, "cannot save outcome: %s", sqlite3_errmsg(db));
     }

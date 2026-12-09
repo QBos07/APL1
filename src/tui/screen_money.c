@@ -369,16 +369,15 @@ void open_money_correction_review(shell_state *const state)
 bool perform_money_post(shell_state *const state, apl_error *const error)
 {
     apl_ledger_entry created = {};
-    apl_status status = APL_OK;
     int64_t project_id = 0;
     if (state->pending_ledger_kind != APL_LEDGER_KIND_OPENING_BALANCE &&
         state->pending_project[0] != '\0') {
-        status = project_resolve_title(state, state->pending_project, &project_id, error);
-        if (status != APL_OK) {
+        if (project_resolve_title(state, state->pending_project, &project_id, error) != APL_OK) {
             set_status_from_error(state, "Cannot save money entry", error);
             return false;
         }
     }
+    apl_status status;
     switch (state->pending_ledger_kind) {
     case APL_LEDGER_KIND_OPENING_BALANCE:
         status = apl_ledger_service_post_opening(
@@ -800,9 +799,9 @@ void draw_money_detail(const shell_state *const state)
     }
     ++row;
     if (apl_ledger_kind_is_postable(entry->kind)) {
-        apl_tui_frame_draw_line(body, row++, "c correct   Esc back to ledger");
+        apl_tui_frame_draw_line(body, row, "c correct   Esc back to ledger");
     } else {
-        apl_tui_frame_draw_line(body, row++, "Corrections cannot be corrected again. Esc back.");
+        apl_tui_frame_draw_line(body, row, "Corrections cannot be corrected again. Esc back.");
     }
 }
 

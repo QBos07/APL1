@@ -1,7 +1,5 @@
 #include "tui/list.h"
 
-#include <stdint.h>
-
 #include "core/util.h"
 
 static void ensure_selection_visible(apl_tui_list *const list)

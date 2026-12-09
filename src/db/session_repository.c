@@ -65,7 +65,8 @@ static apl_status write_session(const apl_db_connection *const connection, const
         status = id ? APL_ERR_NOT_FOUND : APL_ERR_INVALID_ARGUMENT;
         apl_error_set(error, status, "session not found for this event and team");
     } else {
-        status = (rc & 0xff) == SQLITE_CONSTRAINT ? APL_ERR_INVALID_ARGUMENT : APL_ERR_DB_QUERY;
+        status = ((unsigned int)rc & 0xffU) == SQLITE_CONSTRAINT ? APL_ERR_INVALID_ARGUMENT
+                                                                 : APL_ERR_DB_QUERY;
         apl_error_set(error, status, "cannot save session: %s", sqlite3_errmsg(db));
     }
     sqlite3_finalize(s);

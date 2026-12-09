@@ -90,7 +90,8 @@ static apl_status write_event(const apl_db_connection *const connection, const i
         status = APL_ERR_NOT_FOUND;
         apl_error_set(error, status, "event not found for this team");
     } else {
-        status = (rc & 0xff) == SQLITE_CONSTRAINT ? APL_ERR_INVALID_ARGUMENT : APL_ERR_DB_QUERY;
+        status = ((unsigned int)rc & 0xffU) == SQLITE_CONSTRAINT ? APL_ERR_INVALID_ARGUMENT
+                                                                 : APL_ERR_DB_QUERY;
         apl_error_set(error, status, "cannot save event: %s", sqlite3_errmsg(db));
     }
     sqlite3_finalize(s);

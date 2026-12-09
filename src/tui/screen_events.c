@@ -517,7 +517,7 @@ static const char *text_at_offset(const char *const text, size_t offset)
     const unsigned char *p = (const unsigned char *)text;
     while (*p && offset) {
         ++p;
-        while ((*p & 0xc0) == 0x80)
+        while ((*p & 0xc0U) == 0x80U)
             ++p;
         --offset;
     }

@@ -60,7 +60,7 @@ apl_status apl_activity_repository_append(const apl_db_connection *const connect
     if (status != APL_OK) {
         return status;
     }
-    int bind_status = SQLITE_OK;
+    int bind_status;
     if (event->team_id > 0) {
         bind_status = sqlite3_bind_int64(statement, 1, event->team_id);
     } else {

@@ -1,7 +1,6 @@
 #include "db/budget_repository.h"
 
 #include <sqlite3.h>
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "core/util.h"

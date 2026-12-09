@@ -477,7 +477,7 @@ void draw_person_detail(const shell_state *const state)
     apl_tui_frame_draw_line(body, row++, line);
     ++row;
     apl_tui_frame_draw_line(body, row++, "m add membership   d end current membership");
-    apl_tui_frame_draw_line(body, row++, "e edit driver   x archive   Esc back to people");
+    apl_tui_frame_draw_line(body, row, "e edit driver   x archive   Esc back to people");
 }
 
 void open_selected_person(shell_state *const state)

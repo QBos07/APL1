@@ -385,7 +385,7 @@ void draw_team_detail(const shell_state *const state)
     (void)snprintf(line, sizeof(line), "  Reporting currency: %s",
                    state->detail.currency[0] != '\0' ? state->detail.currency : "not chosen");
     apl_tui_frame_draw_line(body, row++, line);
-    apl_tui_frame_draw_line(body, row++, "  Money: press f (or the Money tab)");
+    apl_tui_frame_draw_line(body, row, "  Money: press f (or the Money tab)");
 }
 
 void open_selected_detail(shell_state *const state)

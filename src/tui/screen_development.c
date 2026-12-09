@@ -1,7 +1,6 @@
 #include "tui/shell_internal.h"
 
 #include <stdio.h>
-#include <string.h>
 
 #include "core/text.h"
 
@@ -326,7 +325,7 @@ void draw_project_detail(const shell_state *const state)
     if (row < (int)rows - 1) {
         (void)snprintf(line, sizeof(line), "Created: %s   Updated: %s", project->meta.created_at,
                        project->meta.updated_at);
-        apl_tui_frame_draw_line(body, row++, line);
+        apl_tui_frame_draw_line(body, row, line);
     }
 }
 

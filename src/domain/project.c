@@ -1,7 +1,6 @@
 #include "domain/project.h"
 
 #include <ctype.h>
-#include <string.h>
 
 apl_status apl_project_title_normalize(const char *const text, char *const out,
                                        const size_t out_size, apl_error *const error)

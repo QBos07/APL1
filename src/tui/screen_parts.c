@@ -631,7 +631,7 @@ void draw_part_unit_detail(const shell_state *const state)
     if (row < (int)rows - 1) {
         (void)snprintf(line, sizeof(line), "Created: %s   Updated: %s", unit->meta.created_at,
                        unit->meta.updated_at);
-        apl_tui_frame_draw_line(body, row++, line);
+        apl_tui_frame_draw_line(body, row, line);
     }
 }
 
@@ -792,7 +792,7 @@ void draw_part_type_detail(const shell_state *const state)
     if (row < 20) {
         (void)snprintf(line, sizeof(line), "Created: %s   Updated: %s", type->meta.created_at,
                        type->meta.updated_at);
-        apl_tui_frame_draw_line(body, row++, line);
+        apl_tui_frame_draw_line(body, row, line);
     }
 }
 

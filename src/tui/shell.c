@@ -3,7 +3,6 @@
 #include <limits.h>
 #include <notcurses/notcurses.h>
 #include <stdarg.h>
-#include <stdckdint.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1954,7 +1953,7 @@ static void handle_list_mouse(shell_state *const state, const ncinput *const inp
         return;
     }
 
-    size_t count = 0;
+    size_t count;
     int64_t record_id;
     if (state->section == APL_TUI_SECTION_PEOPLE) {
         count = state->driver_count;

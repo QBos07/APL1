@@ -53,7 +53,7 @@ static apl_status write_and_read(sqlite3 *const handle, const char *const sql,
         return APL_ERR_DB_QUERY;
     }
 
-    int bind_status = SQLITE_OK;
+    int bind_status;
     if (bind_id) {
         bind_status = sqlite3_bind_int64(statement, 1, id);
         if (bind_status == SQLITE_OK) {

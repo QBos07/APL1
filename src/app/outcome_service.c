@@ -60,15 +60,15 @@ static bool valid_utf8(const unsigned char *p)
         unsigned int minimum;
         size_t n;
         if (*p >= 0xc2 && *p <= 0xdf) {
-            value = *p & 0x1f;
+            value = *p & 0x1fU;
             minimum = 0x80;
             n = 1;
         } else if (*p >= 0xe0 && *p <= 0xef) {
-            value = *p & 0x0f;
+            value = *p & 0x0fU;
             minimum = 0x800;
             n = 2;
         } else if (*p >= 0xf0 && *p <= 0xf4) {
-            value = *p & 0x07;
+            value = *p & 0x07U;
             minimum = 0x10000;
             n = 3;
         } else {
@@ -76,9 +76,9 @@ static bool valid_utf8(const unsigned char *p)
         }
         ++p;
         for (size_t i = 0; i < n; ++i) {
-            if (*p == 0 || (*p & 0xc0) != 0x80)
+            if (*p == 0 || (*p & 0xc0U) != 0x80U)
                 return false;
-            value = (value << 6) | (*p++ & 0x3f);
+            value = (value << 6U) | (*p++ & 0x3fU);
         }
         if (value < minimum || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff))
             return false;
