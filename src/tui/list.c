@@ -2,6 +2,8 @@
 
 #include "core/util.h"
 
+#include <stdint.h>
+
 static void ensure_selection_visible(apl_tui_list *const list)
 {
     if (list->count == 0) {
